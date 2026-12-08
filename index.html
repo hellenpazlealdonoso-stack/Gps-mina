@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#121417">
+<title>GPS Mina</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: herramienta de terreno, directa, alto contraste para usar con guantes y poca luz
+   IDEA: un plano de mina con tu posición como lámpara, la cota como lectura principal
+   PICTURE: el plano DXF a pantalla completa con el marcador amarillo y su cono de rumbo
+   COLOUR and TYPE: roca grafito, amarillo de seguridad, cinta reflectante; fuente del sistema, cifras tabulares
+   LAYOUT: plano completo, lectura de cota arriba, botonera grande abajo, menú en panel deslizante */
+:root{--bg:#121417;--panel:#1c2024;--line:#2c3237;--ink:#f2f2ee;--mut:#9aa3a9;--acc:#ffcc00;--ok:#4cd07d;--warn:#ff8a3d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hud{position:fixed;left:8px;right:8px;top:8px;display:flex;gap:8px;align-items:stretch;pointer-events:none}
+.card{background:rgba(28,32,36,.92);border:1px solid var(--line);border-radius:12px;padding:8px 12px;backdrop-filter:blur(6px)}
+.cota{flex:0 0 auto}
+.cota small,.info small{display:block;font-size:13px;color:var(--mut)}
+.cota b{display:block;font-size:clamp(30px,9vw,44px);line-height:1.05;color:var(--acc);white-space:nowrap}
+.info{flex:1;font-size:14px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-content:center}
+.info span{text-align:right;white-space:nowrap}
+.chip{position:fixed;top:118px;left:8px;font-size:13px;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);pointer-events:none}
+.chip.ok{color:var(--ok);border-color:#2d6a45}.chip.warn{color:var(--warn);border-color:#7a4a26}
+.banner{position:fixed;left:8px;right:8px;bottom:96px;display:none;align-items:center;gap:10px;background:var(--acc);color:#111;border-radius:12px;padding:10px 12px;font-weight:600}
+.banner.on{display:flex}.banner span{flex:1}
+.banner button{background:#111;color:var(--acc);border:0;border-radius:8px;padding:8px 12px;min-height:44px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(18,20,23,.95) 30%)}
+.bar button{min-height:64px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}
+.bar button svg{width:24px;height:24px}
+.bar button.main{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+.bar button.main.paused{background:var(--panel);color:var(--acc);border-color:var(--acc)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<canvas id="map"></canvas>
+<div class="hud">
+  <div class="card cota"><small>Cota</small><b class="num" id="hCota">—</b></div>
+  <div class="card info num">
+    <small>Este</small><span id="hE">—</span>
+    <small>Norte</small><span id="hN">—</span>
+    <small>Pasos</small><span id="hS">0</span>
+    <small>Recorrido</small><span id="hD">0 m</span>
+  </div>
+</div>
+<div class="chip" id="chip">Sin plano</div>
+<div class="banner" id="banner"><span id="bannerTxt"></span><button id="bannerCancel">Cancelar</button></div>
+<nav class="bar">
+  <button class="main" id="bStart"><svg viewBox="0 0 24 24" fill="currentColor"><path id="iStart" d="M7 4l13 8-13 8z"/></svg><span id="tStart">Iniciar</span></button>
+  <button id="bSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11z"/></svg>Fijar</button>
+  <button id="bAlign"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l5 14-5-3-5 3z"/></svg>Rumbo</button>
+  <button id="bCenter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Centrar</button>
+  <button id="bMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menú</button>
+</nav>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:5}
+.sheet.on{display:block}
+.panel{position:absolute;right:0;top:0;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:16px 16px 40px}
+.panel h2{font-size:22px;margin:0 0 4px;display:flex;justify-content:space-between;align-items:center}
+.panel h3{font-size:16px;margin:22px 0 8px;color:var(--acc)}
+.panel p{margin:4px 0 8px;color:var(--mut);font-size:14px}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#262b30;cursor:pointer}
+.btn.pri{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.row label{flex:1}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+.field input[type=number],.field select,.dlg input{width:7.5em;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#121417;font-size:16px}
+.field input[type=range]{flex:1;accent-color:var(--acc)}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px}
+.tog input{width:22px;height:22px;accent-color:var(--acc)}
+.layers{border:1px solid var(--line);border-radius:10px;max-height:300px;overflow-y:auto}
+.layers table{width:100%;border-collapse:collapse;font-size:14px}
+.layers th{position:sticky;top:0;background:#262b30;text-align:left;font-weight:500;padding:6px;color:var(--mut)}
+.layers td{padding:4px 6px;border-top:1px solid var(--line)}
+.layers td.c{text-align:center;width:4em}
+.layers input{width:22px;height:22px;accent-color:var(--acc)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.refs li{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line)}
+.refs li span{flex:1;overflow-wrap:anywhere}
+.refs{list-style:none;padding:0;margin:0}
+.note{font-size:13px;color:var(--mut);border-left:3px solid var(--acc);padding-left:10px}
+.dlgw{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+.dlgw.on{display:flex}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(380px,100%)}
+.dlg h4{margin:0 0 6px;font-size:18px}.dlg p{margin:0 0 12px;color:var(--mut);font-size:14px}
+.dlg input{width:100%}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:100px;background:#000;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;max-width:90%;z-index:10;display:none}
+.toast.on{display:block}
+</style>
+<div class="sheet" id="sheet"><div class="panel" id="panel">
+  <h2>GPS Mina <button class="btn sm" id="closeMenu">Cerrar</button></h2>
+  <p>Posición por pasos sobre el plano de AutoCAD. Funciona sin señal.</p>
+
+  <h3>Plano</h3>
+  <p>En AutoCAD: <b>Guardar como → DXF</b> (comando DXFOUT). Si el plano usa bloques, explótalos antes.</p>
+  <div class="row">
+    <label class="btn pri" style="flex:none;display:inline-flex;align-items:center">Cargar DXF<input type="file" id="fileIn" accept=".dxf,.DXF" hidden></label>
+    <button class="btn" id="bDemo">Plano de ejemplo</button>
+  </div>
+  <p id="planInfo">Ningún plano cargado.</p>
+
+  <h3>Capas</h3>
+  <p>“Ver” muestra la capa. “Ajuste” la usa como eje de galería: tu posición se mantiene sobre esas líneas y la cota sale de su elevación.</p>
+  <div class="layers"><table><thead><tr><th>Capa</th><th class="c">Ver</th><th class="c">Ajuste</th></tr></thead><tbody id="layerRows"><tr><td colspan="3">Sin capas</td></tr></tbody></table></div>
+  <label class="tog"><input type="checkbox" id="snapOn" checked> Ajustar la posición a las galerías</label>
+
+  <h3>Pasos</h3>
+  <div class="field"><span>Largo de paso (m)</span><input type="number" id="stepLen" step="0.01" min="0.3" max="1.5" inputmode="decimal"></div>
+  <div class="row"><button class="btn" id="bCalib">Calibrar paso</button><span id="calibInfo" class="num" style="color:var(--mut);font-size:14px"></span></div>
+  <p>Calibrar: toca el botón, camina una distancia conocida (por ejemplo entre dos estocadas) y escribe los metros.</p>
+  <div class="field"><span>Sensibilidad</span><input type="range" id="sens" min="0.4" max="2.5" step="0.1"></div>
+  <p>Hacia la izquierda cuenta más pasos y hacia la derecha cuenta menos. Si cuenta pasos estando quieta, muévela a la derecha.</p>
+
+  <h3>Rumbo</h3>
+  <div class="field"><span>Fuente</span><select id="hMode"><option value="giro">Giroscopio</option><option value="brujula">Brújula</option></select></div>
+  <p class="note">Interior mina: usa Giroscopio. La magnetita, los pernos y los equipos desvían la brújula. Después de fijar tu posición, toca <b>Rumbo</b> y marca hacia dónde miras.</p>
+  <label class="tog"><input type="checkbox" id="headUp"> Girar el plano según mi rumbo</label>
+
+  <h3>Cota</h3>
+  <div class="field"><span>Cota manual (m)</span><input type="number" id="manualZ" step="0.1" inputmode="decimal" placeholder="—"></div>
+  <p>Se usa solo si la línea del plano no trae elevación (plano 2D con Z = 0).</p>
+
+  <h3>Puntos de referencia</h3>
+  <p>Guarda puntos conocidos (intersecciones, letreros de nivel) para volver a fijar tu posición con un toque.</p>
+  <button class="btn" id="bAddRef">Guardar mi posición actual</button>
+  <ul class="refs" id="refList"></ul>
+
+  <h3>Recorrido</h3>
+  <div class="row"><button class="btn" id="bClear">Borrar recorrido</button><button class="btn" id="bSim">Simular un paso</button></div>
+  <p>“Simular un paso” sirve para probar la app sentada.</p>
+  <p class="note">Herramienta de apoyo para orientarte. No reemplaza los sistemas de control de personal ni los procedimientos de seguridad de la faena.</p>
+</div></div>
+
+<div class="dlgw" id="dlgw"><form class="dlg" id="dlg"><h4 id="dT"></h4><p id="dP"></p><input id="dI"><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" id="dNo">Cancelar</button><button class="btn pri" id="dOk">Aceptar</button></div></form></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const D2R=Math.PI/180;
+const norm=a=>((a%360)+360)%360;
+const adiff=(a,b)=>{let d=norm(a-b);return d>180?d-360:d};
+const fmt=(v,d=1)=>v==null||isNaN(v)?'—':v.toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+/* ---------- estado ---------- */
+let S={stepLen:0.70,sens:1.1,hMode:'giro',snapOn:true,headUp:false,manualZ:null};
+try{Object.assign(S,JSON.parse(localStorage.getItem('gm_set')||'{}'))}catch(e){}
+const saveS=()=>{try{localStorage.setItem('gm_set',JSON.stringify(S))}catch(e){}};
+let plan=null;            // {name,segs,lay,layers,texts,ox,oy,bounds}
+let lyr={};               // por plano: {vis:{},snap:{}}
+let refs=[];
+let pos=null;             // {x,y,z,seg}
+let trail=[],steps=0,dist=0,running=false,mode=null,calib=null,startZ=null;
+let offset=0,rawH=null,blocked=0;
+let view={cx:0,cy:0,s:1,r:0},follow=true;
+
+/* ---------- utilidades UI ---------- */
+function toast(t,ms=2600){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),ms)}
+function ask(title,text,def,type){return new Promise(res=>{$('dT').textContent=title;$('dP').textContent=text;const i=$('dI');i.type=type||'text';i.value=def??'';if(type==='number'){i.step='any';i.inputMode='decimal'}$('dlgw').classList.add('on');setTimeout(()=>i.focus(),50);
+  const done=v=>{$('dlgw').classList.remove('on');$('dlg').onsubmit=null;$('dNo').onclick=null;res(v)};
+  $('dlg').onsubmit=e=>{e.preventDefault();done(i.value)};$('dNo').onclick=()=>done(null)})}
+
+/* ---------- lector DXF ---------- */
+function parseDXF(text){
+  if(text.startsWith('AC10'))throw new Error('Este archivo es DWG. En AutoCAD usa Guardar como → DXF.');
+  const L=text.split(/\r?\n/),n=L.length;
+  const sg=[],ly=[],layers=[],lix={},texts=[];let inserts=0;
+  const li=name=>{name=(name||'0').trim();if(lix[name]==null){lix[name]=layers.length;layers.push(name)}return lix[name]};
+  const seg=(l,a,b,c,d,e,f)=>{if(a===d&&b===e)return;sg.push(a,b,c,d,e,f);ly.push(l)};
+  const poly=(l,P,closed)=>{for(let k=1;k<P.length;k++)seg(l,P[k-1][0],P[k-1][1],P[k-1][2],P[k][0],P[k][1],P[k][2]);if(closed&&P.length>2){const a=P[P.length-1],b=P[0];seg(l,a[0],a[1],a[2],b[0],b[1],b[2])}};
+  let i=0,inEnt=false,cur=null,pl=null;
+  const fin=e=>{
+    if(!e)return;const t=e.t,c=e.c,v=e.v;
+    const g=(code,def)=>{const k=c.indexOf(code);return k<0?def:v[k]};
+    const gn=(code,def=0)=>{const k=c.indexOf(code);return k<0?def:parseFloat(v[k])};
+    const flip=gn(230,1)<0?-1:1;
+    if(t==='LINE'){seg(li(g(8)),gn(10),gn(20),gn(30),gn(11),gn(21),gn(31))}
+    else if(t==='LWPOLYLINE'){const z=gn(38),P=[];for(let k=0;k<c.length;k++){if(c[k]===10)P.push([flip*parseFloat(v[k]),0,z]);else if(c[k]===20&&P.length)P[P.length-1][1]=parseFloat(v[k])}poly(li(g(8)),P,gn(70)&1)}
+    else if(t==='POLYLINE'){const f=gn(70);pl={l:li(g(8)),f,z:gn(30),P:[],skip:!!(f&(16|64))}}
+    else if(t==='VERTEX'){if(pl&&!pl.skip){const vf=gn(70);if(!(vf&16))pl.P.push([gn(10),gn(20),(pl.f&8)?gn(30):pl.z])}}
+    else if(t==='SEQEND'){if(pl&&!pl.skip)poly(pl.l,pl.P,pl.f&1);pl=null}
+    else if(t==='ARC'||t==='CIRCLE'){const cx=flip*gn(10),cy=gn(20),z=gn(30),r=gn(40);let a0=t==='ARC'?gn(50):0,a1=t==='ARC'?gn(51):360;if(flip<0){const A=180-a1,B=180-a0;a0=A;a1=B}if(a1<=a0)a1+=360;const N=Math.max(6,Math.ceil((a1-a0)/10)),P=[];for(let k=0;k<=N;k++){const a=(a0+(a1-a0)*k/N)*D2R;P.push([cx+r*Math.cos(a),cy+r*Math.sin(a),z])}poly(li(g(8)),P,false)}
+    else if(t==='SPLINE'){const P=[],F=[];for(let k=0;k<c.length;k++){const cd=c[k],x=parseFloat(v[k]);if(cd===10)P.push([x,0,0]);else if(cd===20&&P.length)P[P.length-1][1]=x;else if(cd===30&&P.length)P[P.length-1][2]=x;else if(cd===11)F.push([x,0,0]);else if(cd===21&&F.length)F[F.length-1][1]=x;else if(cd===31&&F.length)F[F.length-1][2]=x}poly(li(g(8)),F.length>1?F:P,false)}
+    else if(t==='TEXT'||t==='MTEXT'){let s=(t==='MTEXT'?c.map((cd,k)=>cd===3?v[k]:'').join(''):'')+(g(1,'')||'');s=s.replace(/\\P/g,' ').replace(/\\[A-Za-z][^;\\]*;/g,'').replace(/\\[A-Za-z]/g,'').replace(/[{}]/g,'').trim();if(s)texts.push({x:gn(10),y:gn(20),z:gn(30),h:gn(40,1)||1,r:gn(50),s,l:li(g(8))})}
+    else if(t==='INSERT')inserts++;
+  };
+  while(i<n-1){
+    const code=parseInt(L[i],10),val=(L[i+1]||'').trim();i+=2;
+    if(isNaN(code))continue;
+    if(!inEnt){if(code===2&&val==='ENTITIES')inEnt=true;continue}
+    if(code===0){fin(cur);cur=null;if(val==='ENDSEC')break;cur={t:val,c:[],v:[]};continue}
+    if(cur){cur.c.push(code);cur.v.push(val)}
+  }
+  fin(cur);
+  if(!sg.length)throw new Error('No se encontraron líneas en el DXF. Revisa que el dibujo esté en el espacio modelo y que los bloques estén explotados.');
+  let mx=Infinity,my=Infinity,Mx=-Infinity,My=-Infinity;
+  for(let k=0;k<sg.length;k+=3){const x=sg[k],y=sg[k+1];if(x<mx)mx=x;if(y<my)my=y;if(x>Mx)Mx=x;if(y>My)My=y}
+  const ox=Math.floor(mx),oy=Math.floor(my);
+  const segs=new Float64Array(sg);for(let k=0;k<segs.length;k+=3){segs[k]-=ox;segs[k+1]-=oy}
+  for(const t of texts){t.x-=ox;t.y-=oy}
+  return {segs,lay:Uint16Array.from(ly),layers,texts,ox,oy,bounds:[mx-ox,my-oy,Mx-ox,My-oy],inserts};
+}
+
+/* ---------- plano de ejemplo (nivel 125 con rampa a nivel 100) ---------- */
+function demoDXF(){
+  const o=[],E=(...a)=>o.push(...a);
+  E('0','SECTION','2','ENTITIES');
+  const lw=(layer,z,pts)=>{E('0','LWPOLYLINE','8',layer,'90',String(pts.length),'70','0','38',String(z));for(const[x,y]of pts)E('10',String(x),'20',String(y))};
+  const p3=(layer,pts)=>{E('0','POLYLINE','8',layer,'66','1','70','8','10','0','20','0','30','0');for(const[x,y,z]of pts)E('0','VERTEX','8',layer,'10',String(x),'20',String(y),'30',String(z),'70','32');E('0','SEQEND','8',layer)};
+  const X=383200,Y=6967400;
+  lw('EJE_NV125',125,[[X,Y],[X+400,Y]]);
+  for(const d of[60,140,220,300])lw('EJE_NV125',125,[[X+d,Y],[X+d,Y+120]]);
+  lw('EJE_NV125',125,[[X+140,Y+120],[X+300,Y+120]]);
+  p3('EJE_RAMPA',[[X+400,Y,125],[X+460,Y-40,120],[X+480,Y-110,113],[X+440,Y-170,106],[X+370,Y-180,100]]);
+  lw('EJE_NV100',100,[[X+370,Y-180],[X+60,Y-180]]);
+  for(const d of[120,220])lw('EJE_NV100',100,[[X+d,Y-180],[X+d,Y-280]]);
+  const wall=(layer,z,pts,w)=>{for(let k=1;k<pts.length;k++){const[a,b]=[pts[k-1],pts[k]];const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),nx=-dy/L*w,ny=dx/L*w;lw(layer,z,[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny]]);lw(layer,z,[[a[0]-nx,a[1]-ny],[b[0]-nx,b[1]-ny]])}};
+  wall('CAJAS_GALERIA',125,[[X,Y],[X+400,Y]],2.5);for(const d of[60,140,220,300])wall('CAJAS_GALERIA',125,[[X+d,Y],[X+d,Y+120]],2.5);wall('CAJAS_GALERIA',125,[[X+140,Y+120],[X+300,Y+120]],2.5);
+  wall('CAJAS_GALERIA',100,[[X+370,Y-180],[X+60,Y-180]],2.5);for(const d of[120,220])wall('CAJAS_GALERIA',100,[[X+d,Y-180],[X+d,Y-280]],2.5);
+  const tx=(s,x,y,h)=>E('0','TEXT','8','TEXTOS','10',String(x),'20',String(y),'30','0','40',String(h),'1',s);
+  tx('NV 125',X+10,Y+8,6);tx('RAMPA',X+470,Y-70,5);tx('NV 100',X+300,Y-172,6);tx('XC-1',X+64,Y+100,4);tx('XC-2',X+144,Y+60,4);tx('XC-3',X+224,Y+60,4);tx('XC-4',X+304,Y+100,4);
+  E('0','ENDSEC','0','EOF');return o.join('\n');
+}
+
+/* ---------- almacenamiento del plano (IndexedDB) ---------- */
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('gpsmina',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function storePlan(p){try{const db=await idb();db.transaction('p','readwrite').objectStore('p').put(p,'actual')}catch(e){}}
+async function loadStored(){try{const db=await idb();return await new Promise(res=>{const q=db.transaction('p').objectStore('p').get('actual');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}}
+const key=()=>'gm_'+(plan?plan.name:'');
+function saveLocal(){if(!plan)return;try{localStorage.setItem(key()+'_lyr',JSON.stringify(lyr));localStorage.setItem(key()+'_refs',JSON.stringify(refs));localStorage.setItem(key()+'_pos',JSON.stringify({pos,offset,steps,dist,startZ}))}catch(e){}}
+function loadLocal(){const j=k=>{try{return JSON.parse(localStorage.getItem(key()+k)||'null')}catch(e){return null}};
+  lyr=j('_lyr')||autoLayers();refs=j('_refs')||[];const st=j('_pos');if(st&&st.pos){pos=st.pos;offset=st.offset||0;steps=st.steps||0;dist=st.dist||0;startZ=st.startZ??null}else{pos=null;steps=0;dist=0;startZ=null}trail=pos?[[pos.x,pos.y]]:[]}
+function autoLayers(){const vis={},snap={};for(const n of plan.layers){vis[n]=true;snap[n]=/EJE|AXIS|CENTR|LINEA.?CENTRO/i.test(n)}if(!Object.values(snap).some(Boolean)){let best=null,cnt={};for(const l of plan.lay)cnt[l]=(cnt[l]||0)+1;for(const k in cnt)if(best==null||cnt[k]>cnt[best])best=k;if(best!=null)snap[plan.layers[best]]=true}return{vis,snap}}
+
+/* ---------- índice espacial para ajuste ---------- */
+let grid=null;const CELL=10;
+function buildGrid(){grid=new Map();if(!plan)return;const sn=plan.layers.map(n=>!!lyr.snap[n]);const s=plan.segs;
+  for(let i=0;i<plan.lay.length;i++){if(!sn[plan.lay[i]])continue;const b=i*6;const x0=Math.floor(Math.min(s[b],s[b+3])/CELL),x1=Math.floor(Math.max(s[b],s[b+3])/CELL),y0=Math.floor(Math.min(s[b+1],s[b+4])/CELL),y1=Math.floor(Math.max(s[b+1],s[b+4])/CELL);
+    if((x1-x0+1)*(y1-y0+1)>400)continue;for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+','+y;let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(i)}}}
+function proj(i,x,y){const s=plan.segs,b=i*6,ax=s[b],ay=s[b+1],dx=s[b+3]-ax,dy=s[b+4]-ay,L2=dx*dx+dy*dy;let t=L2?((x-ax)*dx+(y-ay)*dy)/L2:0;t=Math.max(0,Math.min(1,t));const px=ax+t*dx,py=ay+t*dy;return{t,x:px,y:py,z:s[b+2]+t*(s[b+5]-s[b+2]),d:Math.hypot(x-px,y-py),dx,dy,L:Math.sqrt(L2)}}
+function nearSegs(x,y,R){const out=new Set();if(!grid)return out;const r=Math.ceil(R/CELL),cx=Math.floor(x/CELL),cy=Math.floor(y/CELL);for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const a=grid.get((cx+i)+','+(cy+j));if(a)for(const k of a)out.add(k)}return out}
+function rankSegs(x,y,R,h,excl){const out=[];for(const i of nearSegs(x,y,R)){if(i===excl)continue;const p=proj(i,x,y);if(p.d>R)continue;let sc=p.d;if(h!=null&&p.L>0){const b=Math.atan2(p.dx,p.dy)/D2R;sc+=5*(1-Math.abs(Math.cos((b-h)*D2R)))}out.push({i,sc,...p})}return out.sort((a,b)=>a.sc-b.sc)}
+function bestSeg(x,y,R,h,cur,excl){return rankSegs(x,y,R,h,excl)[0]||null}
+function nearestZ(x,y){if(!plan)return null;let best=null,bd=20;const s=plan.segs;const vis=plan.layers.map(n=>lyr.vis[n]!==false);for(let i=0;i<plan.lay.length;i++){if(!vis[plan.lay[i]])continue;const b=i*6;if(Math.abs(s[b]-x)>200&&Math.abs(s[b+3]-x)>200)continue;const p=proj(i,x,y);if(p.d<bd&&(p.z!==0)){bd=p.d;best=p.z}}return best}
+function zAt(p){if(p.z!=null&&p.z!==0)return p.z;const z=nearestZ(p.x,p.y);if(z!=null)return z;return S.manualZ}
+
+/* ---------- rumbo ---------- */
+function compassHeading(a,b,g){const x=b*D2R,y=g*D2R,z=a*D2R,cX=Math.cos(x),cY=Math.cos(y),cZ=Math.cos(z),sX=Math.sin(x),sY=Math.sin(y),sZ=Math.sin(z);const Vx=-cZ*sY-sZ*sX*cY,Vy=-sZ*sY+cZ*sX*cY;let h=Math.atan(Vx/Vy);if(Vy<0)h+=Math.PI;else if(Vx<0)h+=2*Math.PI;return h/D2R}
+let hvx=0,hvy=0,oriCount=0;
+function onOri(e,abs){if(e.alpha==null)return;if(S.hMode==='brujula'&&!abs)return;if(S.hMode==='giro'&&abs)return;oriCount++;const h=compassHeading(e.alpha,e.beta||0,e.gamma||0);if(isNaN(h))return;
+  const k=0.3;hvx+=k*(Math.sin(h*D2R)-hvx);hvy+=k*(Math.cos(h*D2R)-hvy);rawH=norm(Math.atan2(hvx,hvy)/D2R);req()}
+addEventListener('deviceorientation',e=>onOri(e,false));
+addEventListener('deviceorientationabsolute',e=>onOri(e,true));
+const heading=()=>norm((rawH??0)+offset);
+
+/* ---------- detector de pasos ---------- */
+let fA=9.81,base=9.81,above=false,lastStep=0,motionCount=0;
+addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;motionCount++;const m=Math.hypot(a.x,a.y,a.z);fA+=0.25*(m-fA);base+=0.02*(fA-base);const d=fA-base,t=performance.now();
+  if(!above&&d>S.sens){above=true}else if(above&&d<0){above=false;if(t-lastStep>300&&running){lastStep=t;onStep()}}});
+
+function onStep(){
+  steps++;if(calib)$('calibInfo').textContent=(steps-calib.start)+' pasos';
+  if(!pos){hud();return}
+  const L=S.stepLen,h=heading(),ux=Math.sin(h*D2R),uy=Math.cos(h*D2R);
+  let qx=pos.x+L*ux,qy=pos.y+L*uy,np=null;
+  if(S.snapOn&&grid&&grid.size){
+    let moved=false;
+    for(const c of rankSegs(qx,qy,8,h)){
+      const p0=proj(c.i,pos.x,pos.y);if(p0.d>8||!c.L)continue;
+      const sgn=(c.dx*ux+c.dy*uy)>=0?1:-1;const room=sgn>0?(1-p0.t)*c.L:p0.t*c.L;if(room<0.05)continue;
+      const mv=Math.min(L,room),t1=p0.t+sgn*mv/c.L,s=plan.segs,b=c.i*6;
+      np={x:s[b]+t1*c.dx,y:s[b+1]+t1*c.dy,z:s[b+2]+t1*(s[b+5]-s[b+2]),seg:c.i};moved=true;
+      const sb=norm(Math.atan2(sgn*c.dx,sgn*c.dy)/D2R),df=adiff(sb,h);if(Math.abs(df)<40)offset=norm(offset+df*0.12);
+      break}
+    if(moved)blocked=0;
+    else if(pos.seg!=null&&++blocked<8){hud();return}
+  }
+  if(!np)np={x:qx,y:qy,z:null,seg:null};
+  dist+=Math.hypot(np.x-pos.x,np.y-pos.y);pos=np;trail.push([pos.x,pos.y]);if(trail.length>20000)trail.splice(0,5000);
+  if(follow)centerOn();hud();req();if(steps%10===0)saveLocal();
+}
+
+/* ---------- dibujo ---------- */
+const cv=$('map'),ctx=cv.getContext('2d');let W=0,H=0,dpr=1,paths=null,colors={};
+const PAL=['#6fb7ff','#ff7a7a','#8be07c','#ffa94d','#d49bff','#4fd6c8','#ff8fc8','#c8d16a','#9fb0ff','#e0b98a'];
+function colorOf(n,i){return colors[n]||(colors[n]=PAL[i%PAL.length])}
+function buildPaths(){paths=[];if(!plan)return;const s=plan.segs;for(let l=0;l<plan.layers.length;l++)paths.push(new Path2D());for(let i=0;i<plan.lay.length;i++){const b=i*6,p=paths[plan.lay[i]];p.moveTo(s[b],s[b+1]);p.lineTo(s[b+3],s[b+4])}}
+function resize(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;req()}
+addEventListener('resize',resize);
+function setT(){const{cx,cy,s,r}=view,c=Math.cos(r),sn=Math.sin(r);ctx.setTransform(dpr*s*c,-dpr*s*sn,-dpr*s*sn,-dpr*s*c,dpr*(W/2-s*(c*cx-sn*cy)),dpr*(H/2+s*(sn*cx+c*cy)))}
+function w2s(x,y){const{cx,cy,s,r}=view,dx=x-cx,dy=y-cy,c=Math.cos(r),sn=Math.sin(r);return[W/2+(dx*c-dy*sn)*s,H/2-(dx*sn+dy*c)*s]}
+function s2w(px,py){const{cx,cy,s,r}=view,X=(px-W/2)/s,Y=(H/2-py)/s,c=Math.cos(r),sn=Math.sin(r);return[cx+X*c+Y*sn,cy-X*sn+Y*c]}
+let pend=false;function req(){if(!pend){pend=true;requestAnimationFrame(draw)}}
+function draw(){pend=false;if(S.headUp&&rawH!=null)view.r=heading()*D2R;else view.r=0;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#121417';ctx.fillRect(0,0,W,H);
+  if(!plan){ctx.fillStyle='#9aa3a9';ctx.font='16px system-ui';ctx.textAlign='center';ctx.fillText('Abre el Menú y carga tu plano DXF',W/2,H/2);return}
+  setT();ctx.lineCap='round';
+  plan.layers.forEach((n,i)=>{if(lyr.vis[n]===false)return;const sn=!!lyr.snap[n];ctx.strokeStyle=colorOf(n,i);ctx.globalAlpha=sn?1:.75;ctx.lineWidth=(sn?2.2:1.2)/view.s;ctx.stroke(paths[i])});
+  ctx.globalAlpha=1;
+  if(trail.length>1){ctx.strokeStyle='rgba(255,204,0,.55)';ctx.lineWidth=3/view.s;ctx.setLineDash([6/view.s,5/view.s]);ctx.beginPath();ctx.moveTo(trail[0][0],trail[0][1]);for(const p of trail)ctx.lineTo(p[0],p[1]);ctx.stroke();ctx.setLineDash([])}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  // textos
+  let nT=0;ctx.textAlign='left';ctx.textBaseline='bottom';
+  for(const t of plan.texts){if(lyr.vis[plan.layers[t.l]]===false)continue;const px=t.h*view.s;if(px<7)continue;const[sx,sy]=w2s(t.x,t.y);if(sx<-200||sy<-50||sx>W+50||sy>H+50)continue;if(++nT>400)break;
+    ctx.save();ctx.translate(sx,sy);ctx.rotate(-(t.r*D2R)-view.r);ctx.font=Math.min(px,40)+'px system-ui';ctx.fillStyle='#d9dcd6';ctx.fillText(t.s,0,0);ctx.restore()}
+  // referencias
+  ctx.font='13px system-ui';ctx.textBaseline='middle';
+  for(const r of refs){const[sx,sy]=w2s(r.x,r.y);ctx.fillStyle='#4cd07d';ctx.beginPath();ctx.moveTo(sx,sy-7);ctx.lineTo(sx+7,sy);ctx.lineTo(sx,sy+7);ctx.lineTo(sx-7,sy);ctx.fill();ctx.fillStyle='#f2f2ee';ctx.strokeStyle='#121417';ctx.lineWidth=3;ctx.strokeText(r.n,sx+10,sy);ctx.fillText(r.n,sx+10,sy)}
+  // posición
+  if(pos){const[sx,sy]=w2s(pos.x,pos.y);const h=(heading()*D2R)-view.r;
+    if(rawH!=null||mode==='align'||offset){ctx.save();ctx.translate(sx,sy);ctx.rotate(h);const g=ctx.createLinearGradient(0,0,0,-70);g.addColorStop(0,'rgba(255,204,0,.55)');g.addColorStop(1,'rgba(255,204,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,70,-Math.PI/2-0.45,-Math.PI/2+0.45);ctx.closePath();ctx.fill();ctx.restore()}
+    ctx.fillStyle='rgba(255,204,0,.18)';ctx.beginPath();ctx.arc(sx,sy,18,0,7);ctx.fill();
+    ctx.fillStyle='#ffcc00';ctx.strokeStyle='#121417';ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx,sy,8,0,7);ctx.fill();ctx.stroke()}
+  // escala y norte
+  const target=W*0.25/view.s,pw=Math.pow(10,Math.floor(Math.log10(target))),m=[1,2,5].map(k=>k*pw).filter(v=>v<=target).pop()||pw,len=m*view.s;
+  ctx.strokeStyle='#f2f2ee';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(12,H-100);ctx.lineTo(12+len,H-100);ctx.moveTo(12,H-105);ctx.lineTo(12,H-95);ctx.moveTo(12+len,H-105);ctx.lineTo(12+len,H-95);ctx.stroke();ctx.fillStyle='#f2f2ee';ctx.textBaseline='bottom';ctx.fillText(m+' m',12,H-106);
+  ctx.save();ctx.translate(W-28,H-118);ctx.rotate(-view.r);ctx.fillStyle='#ffcc00';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(7,8);ctx.lineTo(0,3);ctx.lineTo(-7,8);ctx.fill();ctx.fillStyle='#f2f2ee';ctx.textAlign='center';ctx.fillText('N',0,-16);ctx.restore();
+}
+function fit(){if(!plan)return;const[a,b,c,d]=plan.bounds;view.cx=(a+c)/2;view.cy=(b+d)/2;view.s=Math.min(W/Math.max(c-a,1),(H-200)/Math.max(d-b,1))*0.9;req()}
+function centerOn(){if(pos){view.cx=pos.x;view.cy=pos.y;req()}}
+
+/* ---------- toque, arrastre, pellizco ---------- */
+const pts=new Map();let tap=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)tap={x:e.clientX,y:e.clientY,t:Date.now()};else{tap=null;const[p,q]=[...pts.values()];pinch={d:Math.hypot(p[0]-q[0],p[1]-q[1]),s:view.s}}});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const old=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2&&pinch){const[p,q]=[...pts.values()];const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;const[wx,wy]=s2w(mx,my);view.s=Math.max(0.01,Math.min(200,pinch.s*Math.hypot(p[0]-q[0],p[1]-q[1])/pinch.d));const[wx2,wy2]=s2w(mx,my);view.cx+=wx-wx2;view.cy+=wy-wy2;follow=false;req();return}
+  if(pts.size===1){if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8)return;tap=null;const[a,b]=s2w(old[0],old[1]),[c,d]=s2w(e.clientX,e.clientY);view.cx-=c-a;view.cy-=d-b;follow=false;req()}});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(tap&&pts.size===0&&Date.now()-tap.t<500){onTap(e.clientX,e.clientY)}if(pts.size===0)tap=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);tap=null;pinch=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();const[wx,wy]=s2w(e.clientX,e.clientY);view.s*=Math.exp(-e.deltaY*0.0015);const[a,b]=s2w(e.clientX,e.clientY);view.cx+=wx-a;view.cy+=wy-b;follow=false;req()},{passive:false});
+
+function setMode(m,txt){mode=m;$('banner').classList.toggle('on',!!m);$('bannerTxt').textContent=txt||''}
+$('bannerCancel').onclick=()=>setMode(null);
+function onTap(px,py){if(!plan)return;const[x,y]=s2w(px,py);
+  if(mode==='set'){let p={x,y,z:null,seg:null};if(S.snapOn){const c=bestSeg(x,y,Math.max(15,30/view.s),null,null);if(c)p={x:c.x,y:c.y,z:c.z,seg:c.i}}placeAt(p);setMode('align','Ahora toca el plano hacia donde estás mirando');return}
+  if(mode==='align'){if(!pos){setMode(null);return}const b=norm(Math.atan2(x-pos.x,y-pos.y)/D2R);offset=norm(b-(rawH??0));setMode(null);toast('Rumbo alineado');saveLocal();hud();req();return}}
+function placeAt(p){pos=p;trail=[[p.x,p.y]];startZ=zAt(p);follow=true;centerOn();hud();saveLocal()}
+
+/* ---------- HUD ---------- */
+function hud(){const z=pos?zAt(pos):null;$('hCota').textContent=z==null?'—':fmt(z,1)+' m';
+  $('hE').textContent=pos?fmt(pos.x+plan.ox,1):'—';$('hN').textContent=pos?fmt(pos.y+plan.oy,1):'—';
+  $('hS').textContent=steps.toLocaleString('es-CL');$('hD').textContent=fmt(dist,0)+' m';
+  const ch=$('chip');let t,c='';
+  if(!plan)t='Sin plano';else if(!pos)t='Toca Fijar para marcar dónde estás';else if(!running){t='En pausa';c='warn'}else if(pos.seg!=null){t='Sobre galería · rumbo '+Math.round(heading())+'°';c='ok'}else{t='Posición libre · rumbo '+Math.round(heading())+'°';c='warn'}
+  ch.textContent=t;ch.className='chip '+c}
+
+/* ---------- botones ---------- */
+let wake=null;
+$('bStart').onclick=async()=>{
+  if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){try{await DeviceMotionEvent.requestPermission();await DeviceOrientationEvent.requestPermission()}catch(e){}}
+  running=!running;$('tStart').textContent=running?'Pausa':'Iniciar';$('iStart').setAttribute('d',running?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l13 8-13 8z');$('bStart').classList.toggle('paused',running);
+  if(running){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}const m0=motionCount;setTimeout(()=>{if(running&&motionCount===m0)toast('El navegador no entrega datos de movimiento. Abre la app desde su dirección https:// en Chrome.',6000)},2500);if(!pos&&plan)toast('Toca Fijar y marca dónde estás')}
+  else{try{wake&&wake.release()}catch(e){}wake=null;saveLocal()}
+  hud()};
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&running&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}else if(document.visibilityState==='hidden'){wake=null;saveLocal()}});
+$('bSet').onclick=()=>{if(!plan){toast('Primero carga un plano en el Menú');return}setMode('set','Toca el plano donde estás')};
+$('bAlign').onclick=()=>{if(!pos){toast('Primero fija tu posición');return}setMode('align','Toca el plano hacia donde estás mirando')};
+$('bCenter').onclick=()=>{if(pos){follow=true;centerOn()}else fit()};
+$('bMenu').onclick=()=>{$('sheet').classList.add('on');renderMenu()};
+$('closeMenu').onclick=()=>$('sheet').classList.remove('on');
+$('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').classList.remove('on')};
+
+function bindSettings(){
+  $('stepLen').value=S.stepLen;$('sens').value=S.sens;$('hMode').value=S.hMode;$('snapOn').checked=S.snapOn;$('headUp').checked=S.headUp;$('manualZ').value=S.manualZ??'';
+  $('stepLen').onchange=e=>{const v=parseFloat(e.target.value);if(v>0.2&&v<2){S.stepLen=v;saveS()}};
+  $('sens').oninput=e=>{S.sens=parseFloat(e.target.value);saveS()};
+  $('hMode').onchange=e=>{S.hMode=e.target.value;saveS();rawH=null;hvx=hvy=0;toast('Fuente de rumbo cambiada: vuelve a alinear el rumbo')};
+  $('snapOn').onchange=e=>{S.snapOn=e.target.checked;saveS();hud()};
+  $('headUp').onchange=e=>{S.headUp=e.target.checked;saveS();req()};
+  $('manualZ').onchange=e=>{const v=parseFloat(e.target.value);S.manualZ=isNaN(v)?null:v;saveS();hud()};
+}
+function renderMenu(){
+  $('planInfo').textContent=plan?`${plan.name} · ${plan.lay.length.toLocaleString('es-CL')} segmentos · ${plan.layers.length} capas`+(plan.inserts?` · ${plan.inserts} bloques sin explotar (no se muestran)`:''):'Ningún plano cargado.';
+  const tb=$('layerRows');tb.innerHTML='';
+  if(plan)plan.layers.forEach((n,i)=>{const tr=document.createElement('tr');const td=document.createElement('td');const sw=document.createElement('span');sw.className='sw';sw.style.background=colorOf(n,i);td.append(sw,document.createTextNode(n));
+    const mk=(k)=>{const c=document.createElement('td');c.className='c';const inp=document.createElement('input');inp.type='checkbox';inp.checked=k==='vis'?lyr.vis[n]!==false:!!lyr.snap[n];inp.onchange=()=>{lyr[k][n]=inp.checked;if(k==='snap')buildGrid();saveLocal();req()};c.append(inp);return c};
+    tr.append(td,mk('vis'),mk('snap'));tb.append(tr)});
+  const ul=$('refList');ul.innerHTML='';
+  refs.forEach((r,k)=>{const li=document.createElement('li');const sp=document.createElement('span');sp.textContent=r.n+(r.z!=null?` · cota ${fmt(r.z,1)}`:'');
+    const go=document.createElement('button');go.className='btn sm';go.textContent='Estoy aquí';go.onclick=()=>{placeAt({x:r.x,y:r.y,z:r.z,seg:r.seg??null});$('sheet').classList.remove('on');setMode('align','Toca el plano hacia donde estás mirando')};
+    const del=document.createElement('button');del.className='btn sm';del.textContent='Borrar';del.onclick=()=>{refs.splice(k,1);saveLocal();renderMenu();req()};
+    li.append(sp,go,del);ul.append(li)});
+  $('calibInfo').textContent=calib?(steps-calib.start)+' pasos':'Largo actual '+S.stepLen.toFixed(2)+' m';
+  $('bCalib').textContent=calib?'Terminar calibración':'Calibrar paso';
+}
+$('bCalib').onclick=async()=>{
+  if(!calib){if(!running)$('bStart').click();calib={start:steps};renderMenu();toast('Camina la distancia conocida y luego toca Terminar');return}
+  const n=steps-calib.start;calib=null;if(n<10){toast('Muy pocos pasos. Camina al menos 20 m.');renderMenu();return}
+  const v=await ask('Distancia caminada','Contaste '+n+' pasos. ¿Cuántos metros caminaste?','','number');const d=parseFloat(String(v||'').replace(',','.'));
+  if(d>0){S.stepLen=Math.round(d/n*100)/100;saveS();$('stepLen').value=S.stepLen;toast('Largo de paso: '+S.stepLen.toFixed(2)+' m')}renderMenu()};
+$('bAddRef').onclick=async()=>{if(!pos){toast('Primero fija tu posición');return}const n=await ask('Nuevo punto','Nombre del punto (ej. XC-3 con galería principal)','');if(!n)return;refs.push({n:n.slice(0,60),x:pos.x,y:pos.y,z:zAt(pos),seg:pos.seg});saveLocal();renderMenu();req()};
+$('bClear').onclick=()=>{trail=pos?[[pos.x,pos.y]]:[];steps=0;dist=0;saveLocal();hud();req()};
+$('bSim').onclick=()=>{const r=running;running=true;onStep();running=r};
+
+async function usePlan(p,fromStore){plan=p;colors={};buildPaths();loadLocal();buildGrid();if(!fromStore)storePlan(p);fit();if(pos&&follow)centerOn();hud();renderMenu();req()}
+$('fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;$('planInfo').textContent='Leyendo '+f.name+' ('+(f.size/1048576).toFixed(1)+' MB)…';
+  const r=new FileReader();r.onload=()=>{setTimeout(()=>{try{const p=parseDXF(r.result);p.name=f.name;usePlan(p);toast('Plano cargado: '+p.layers.length+' capas')}catch(err){$('planInfo').textContent=err.message;toast(err.message,5000)}},30)};r.onerror=()=>toast('No se pudo leer el archivo');r.readAsText(f);e.target.value=''};
+$('bDemo').onclick=()=>{const p=parseDXF(demoDXF());p.name='Ejemplo (NV 125 y NV 100)';usePlan(p);$('sheet').classList.remove('on');toast('Plano de ejemplo cargado. Toca Fijar.')};
+
+bindSettings();resize();
+loadStored().then(p=>{if(p)usePlan(p,true);else{hud();req()}});
+setInterval(()=>{if(running)hud()},1000);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__gm={parseDXF,demoDXF,get pos(){return pos},get plan(){return plan},onStep,placeAt,setOffset:v=>offset=v,bestSeg,zAt,running:v=>running=v};
+}
+</script>
+</body>
+</html>
