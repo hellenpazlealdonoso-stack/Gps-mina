@@ -1,4 +1,5 @@
 // Lee planos DWG/DXF fuera de la pantalla para que la app no se pegue
+const D2R=Math.PI/180;
 const prog=(stage,p)=>postMessage({type:'prog',stage,p});
 /* ---------- lector DXF ---------- */
 function parseDXF(text){
