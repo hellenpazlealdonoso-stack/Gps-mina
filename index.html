@@ -119,7 +119,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 <div class="sheet" id="sheet"><div class="panel" id="panel">
   <h2>GPS Mina <button class="btn sm" id="closeMenu">Cerrar</button></h2>
-  <p>Posición por pasos sobre el plano de AutoCAD. Funciona sin señal.</p>
+  <p>Posición por pasos sobre el plano de AutoCAD. Funciona sin señal. <b>Versión 6</b></p>
 
   <h3>Plano</h3>
   <p>Carga el plano tal como sale de AutoCAD (<b>.dwg</b>) o en <b>.dxf</b>. Si el plano usa bloques, explótalos antes.</p>
@@ -621,7 +621,7 @@ function renderExtra(){if(!$('plInfo'))return;$('plInfo').textContent=placas.len
 const BIG=150000;
 function showProg(t,p){const w=$('progw');w.classList.add('on');$('progT').textContent=t;$('progB').style.width=Math.round((p||0)*100)+'%'}
 const hideProg=()=>$('progw').classList.remove('on');
-function readInWorker(msg,transfer){return new Promise((res,rej)=>{let w;try{w=new Worker('worker.js',{type:'module'})}catch(e){rej(new Error('Este navegador no puede leer el plano en segundo plano. Actualiza Chrome.'));return}
+function readInWorker(msg,transfer){return new Promise((res,rej)=>{let w;try{w=new Worker('worker.js?v=6',{type:'module'})}catch(e){rej(new Error('Este navegador no puede leer el plano en segundo plano. Actualiza Chrome.'));return}
   w.onmessage=e=>{const d=e.data;if(d.type==='prog')showProg(d.stage+'…',d.p);else{w.terminate();d.type==='done'?res(d.plan):rej(new Error(d.msg))}};
   w.onerror=e=>{w.terminate();rej(new Error('Falló la lectura del plano: '+(e.message||'sin memoria suficiente')))};
   w.postMessage(msg,transfer||[])})}
@@ -657,7 +657,7 @@ $('bDemo').onclick=()=>loadPlan({kind:'text',text:demoDXF()},[],'Ejemplo (NV 125
 bindSettings();resize();
 loadStored().then(p=>{if(p&&p.lay&&p.lay.length>BIG){storePlan(null);hud();req();toast('El plano guardado era muy pesado. Vuelve a cargarlo y elige solo las capas que necesitas.',7000)}else if(p)usePlan(p,true);else{hud();req()}});
 setInterval(()=>{if(running)hud()},1000);
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 window.__gm={demoDXF,loadPlan,computeRoute,turnFix,setTravel,searchPlaca,parseCSV,advance,get route(){return route},setRaw:v=>{rawH=v},getHeading:()=>heading(),get pos(){return pos},get plan(){return plan},onStep,placeAt,setOffset:v=>offset=v,bestSeg,zAt,running:v=>running=v};
 }
 </script>
