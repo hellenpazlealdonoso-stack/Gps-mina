@@ -1,0 +1,22 @@
+GPS MINA v4 - posición sobre plano AutoCAD, sin internet
+
+ACTUALIZAR (en el computador)
+- GitHub > Gps-mina > Add file > Upload files > arrastra TODO (incluida la carpeta dwg) > Commit changes
+- En el celular, con señal: cierra la app por completo y ábrela dos veces.
+
+NOVEDADES
+1) Modo a pie / camioneta (botón "Modo" arriba a la derecha)
+   - Camioneta: toca Avanzar al partir y Detener cada vez que paren.
+   - Velocidad en Menú > Movilización (30 km/h por defecto).
+   - Al doblar en una intersección, la app te pega a esa galería.
+2) Placa: escribe el código de la placa topográfica y te ubica.
+   - Busca en los textos del plano y en tu lista importada.
+   - Lista desde Excel: Guardar como CSV con columnas Placa;Este;Norte;Cota;Tipo
+   - También puedes escribir Este / Norte / Cota directamente.
+3) Evacuar: ruta más corta por galería al refugio más cercano, con indicaciones y voz.
+   - Refugios: textos del plano con la palabra REFUGIO, placas de Tipo REFUGIO, o marcados a mano (Menú > Refugios).
+   - "Bloqueado": toca una galería cerrada y la ruta se recalcula.
+   - Toca Evacuar de nuevo para elegir otro refugio.
+
+IMPORTANTE: herramienta de apoyo. En una emergencia manda el plan de evacuación oficial
+y las instrucciones de la sala de control. La ruta no conoce humo, gases ni cierres no marcados.

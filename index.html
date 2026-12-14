@@ -33,15 +33,30 @@ button,input,select{font:inherit;color:inherit}
 .info span{text-align:right;white-space:nowrap}
 .chip{position:fixed;top:118px;left:8px;font-size:13px;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);pointer-events:none}
 .chip.ok{color:var(--ok);border-color:#2d6a45}.chip.warn{color:var(--warn);border-color:#7a4a26}
-.banner{position:fixed;left:8px;right:8px;bottom:96px;display:none;align-items:center;gap:10px;background:var(--acc);color:#111;border-radius:12px;padding:10px 12px;font-weight:600}
+.banner{position:fixed;left:8px;right:8px;top:160px;z-index:4;display:none;align-items:center;gap:10px;background:var(--acc);color:#111;border-radius:12px;padding:10px 12px;font-weight:600}
 .banner.on{display:flex}.banner span{flex:1}
 .banner button{background:#111;color:var(--acc);border:0;border-radius:8px;padding:8px 12px;min-height:44px}
-.bar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(18,20,23,.95) 30%)}
-.bar button{min-height:64px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(18,20,23,.95) 30%)}
+.bar button{min-height:64px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;padding:0 2px}
 .bar button svg{width:24px;height:24px}
 .bar button.main{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
 .bar button.main.paused{background:var(--panel);color:var(--acc);border-color:var(--acc)}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar button.evac{background:#3a1414;border-color:#a33;color:#ff8a8a;font-weight:700}
+.modeb{position:fixed;top:114px;right:8px;min-height:40px;padding:4px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--acc);color:var(--acc);font-size:13px;font-weight:600}
+.fab{position:fixed;right:12px;bottom:96px;width:52px;height:52px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center}
+.fab svg{width:26px;height:26px}
+.route{position:fixed;left:8px;right:8px;bottom:84px;display:none;background:#0f2a1a;border:2px solid var(--ok);border-radius:14px;padding:10px 12px;z-index:3;max-height:55vh;overflow-y:auto}
+.route.on{display:block}
+.route h4{margin:0;font-size:15px;color:var(--ok);display:flex;justify-content:space-between;gap:8px}
+.route .now{font-size:19px;font-weight:700;margin:6px 0 2px;line-height:1.25}
+.route .next{font-size:14px;color:#cfe9d8}
+.route ol{margin:8px 0 0;padding-left:20px;font-size:14px}.route ol li{margin:4px 0}
+.route .warn{font-size:12px;color:#ffd2a8;margin-top:6px;line-height:1.3}
+.rbtn{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.rbtn .btn{min-height:42px;padding:4px;font-size:13px}
+.rlist{list-style:none;padding:0;margin:8px 0 0;max-height:45vh;overflow-y:auto}
+.rlist li{display:flex;gap:8px;align-items:center;padding:8px 4px;border-top:1px solid var(--line);cursor:pointer}
+.rlist li span{flex:1;overflow-wrap:anywhere}.rlist li small{color:var(--mut)}
 </style>
 <canvas id="map"></canvas>
 <div class="hud">
@@ -49,17 +64,20 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <div class="card info num">
     <small>Este</small><span id="hE">—</span>
     <small>Norte</small><span id="hN">—</span>
-    <small>Pasos</small><span id="hS">0</span>
+    <small id="hSl">Pasos</small><span id="hS">0</span>
     <small>Recorrido</small><span id="hD">0 m</span>
   </div>
 </div>
 <div class="chip" id="chip">Sin plano</div>
+<button class="modeb" id="bMode">Modo: a pie</button>
+<button class="fab" id="bCenter" aria-label="Centrar en mi posición"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 <div class="banner" id="banner"><span id="bannerTxt"></span><button id="bannerCancel">Cancelar</button></div>
 <nav class="bar">
   <button class="main" id="bStart"><svg viewBox="0 0 24 24" fill="currentColor"><path id="iStart" d="M7 4l13 8-13 8z"/></svg><span id="tStart">Iniciar</span></button>
   <button id="bSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11z"/></svg>Fijar</button>
+  <button id="bPlaca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h8M8 14h5"/></svg>Placa</button>
   <button id="bAlign"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l5 14-5-3-5 3z"/></svg>Rumbo</button>
-  <button id="bCenter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Centrar</button>
+  <button id="bEvac" class="evac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M7 20V9l5-4 5 4v11M10 20v-5h4v5"/></svg>Evacuar</button>
   <button id="bMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menú</button>
 </nav>
 
@@ -95,8 +113,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .dlgw.on{display:flex}
 .dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(380px,100%)}
 .dlg h4{margin:0 0 6px;font-size:18px}.dlg p{margin:0 0 12px;color:var(--mut);font-size:14px}
-.dlg input{width:100%}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:100px;background:#000;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;max-width:90%;z-index:10;display:none}
+.dlg input{width:100%}.dlg .layers input{width:22px;height:22px;min-height:0;padding:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:214px;background:#000;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;max-width:90%;z-index:10;display:none}
 .toast.on{display:block}
 </style>
 <div class="sheet" id="sheet"><div class="panel" id="panel">
@@ -104,9 +122,9 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <p>Posición por pasos sobre el plano de AutoCAD. Funciona sin señal.</p>
 
   <h3>Plano</h3>
-  <p>En AutoCAD: <b>Guardar como → DXF</b> (comando DXFOUT). Si el plano usa bloques, explótalos antes.</p>
+  <p>Carga el plano tal como sale de AutoCAD (<b>.dwg</b>) o en <b>.dxf</b>. Si el plano usa bloques, explótalos antes.</p>
   <div class="row">
-    <label class="btn pri" style="flex:none;display:inline-flex;align-items:center">Cargar DXF<input type="file" id="fileIn" accept=".dxf,.DXF" hidden></label>
+    <label class="btn pri" style="flex:none;display:inline-flex;align-items:center">Cargar plano<input type="file" id="fileIn" hidden></label>
     <button class="btn" id="bDemo">Plano de ejemplo</button>
   </div>
   <p id="planInfo">Ningún plano cargado.</p>
@@ -115,6 +133,11 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <p>“Ver” muestra la capa. “Ajuste” la usa como eje de galería: tu posición se mantiene sobre esas líneas y la cota sale de su elevación.</p>
   <div class="layers"><table><thead><tr><th>Capa</th><th class="c">Ver</th><th class="c">Ajuste</th></tr></thead><tbody id="layerRows"><tr><td colspan="3">Sin capas</td></tr></tbody></table></div>
   <label class="tog"><input type="checkbox" id="snapOn" checked> Ajustar la posición a las galerías</label>
+
+  <h3>Movilización</h3>
+  <div class="field"><span>Modo</span><select id="travel"><option value="pie">A pie (cuenta pasos)</option><option value="camioneta">Camioneta</option></select></div>
+  <div class="field"><span>Velocidad camioneta (km/h)</span><input type="number" id="speed" step="1" min="3" max="60" inputmode="numeric"></div>
+  <p class="note">En camioneta no se pueden contar pasos: la app avanza a la velocidad indicada mientras el botón esté en <b>Detener</b>, y al detectar una curva te ubica en la intersección más cercana. Toca <b>Detener</b> cada vez que paren y corrige con <b>Placa</b> apenas puedas.</p>
 
   <h3>Pasos</h3>
   <div class="field"><span>Largo de paso (m)</span><input type="number" id="stepLen" step="0.01" min="0.3" max="1.5" inputmode="decimal"></div>
@@ -132,19 +155,54 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <div class="field"><span>Cota manual (m)</span><input type="number" id="manualZ" step="0.1" inputmode="decimal" placeholder="—"></div>
   <p>Se usa solo si la línea del plano no trae elevación (plano 2D con Z = 0).</p>
 
+  <h3>Placas topográficas</h3>
+  <p>Importa la lista de placas desde Excel: <b>Guardar como → CSV</b> con columnas <b>Placa, Este, Norte, Cota</b> y, si quieres, <b>Tipo</b> (escribe REFUGIO en los refugios). La app también busca los códigos escritos en el plano.</p>
+  <div class="row"><label class="btn" style="flex:none;display:inline-flex;align-items:center">Importar placas (CSV)<input type="file" id="csvIn" hidden></label><button class="btn" id="bPlClear">Borrar lista</button></div>
+  <p id="plInfo"></p>
+
+  <h3>Refugios</h3>
+  <p>La app reconoce los textos del plano que dicen REFUGIO y las placas de tipo REFUGIO. También puedes marcarlos a mano.</p>
+  <div class="row"><button class="btn" id="bRefTap">Marcar refugio en el plano</button><button class="btn" id="bRefHere">Refugio en mi posición</button></div>
+  <ul class="refs" id="refuList"></ul>
+
   <h3>Puntos de referencia</h3>
   <p>Guarda puntos conocidos (intersecciones, letreros de nivel) para volver a fijar tu posición con un toque.</p>
   <button class="btn" id="bAddRef">Guardar mi posición actual</button>
   <ul class="refs" id="refList"></ul>
 
   <h3>Recorrido</h3>
-  <div class="row"><button class="btn" id="bClear">Borrar recorrido</button><button class="btn" id="bSim">Simular un paso</button></div>
-  <p>“Simular un paso” sirve para probar la app sentada.</p>
+  <div class="row"><button class="btn" id="bClear">Borrar recorrido</button><button class="btn" id="bSim">Simular</button></div>
+  <p>“Simular” sirve para probar la app sentada: da un paso, o en modo camioneta avanza 2 segundos.</p>
   <p class="note">Herramienta de apoyo para orientarte. No reemplaza los sistemas de control de personal ni los procedimientos de seguridad de la faena.</p>
 </div></div>
 
 <div class="dlgw" id="dlgw"><form class="dlg" id="dlg"><h4 id="dT"></h4><p id="dP"></p><input id="dI"><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" id="dNo">Cancelar</button><button class="btn pri" id="dOk">Aceptar</button></div></form></div>
 <div class="toast" id="toast"></div>
+<section class="route" id="route" aria-live="polite">
+  <h4><span id="rT">Evacuación</span><span id="rD" class="num"></span></h4>
+  <div class="now" id="rNow"></div><div class="next" id="rNext"></div>
+  <ol id="rSteps" hidden></ol>
+  <div class="rbtn"><button class="btn sm" id="rSpeak" type="button">Escuchar</button><button class="btn sm" id="rAll" type="button">Pasos</button><button class="btn sm" id="rBlock" type="button">Bloqueado</button><button class="btn sm" id="rClose" type="button">Cerrar</button></div>
+  <div class="warn">Manda el plan de evacuación oficial y la sala de control. La ruta no sabe de humo, gases ni cierres que no marques.</div>
+</section>
+<div class="dlgw" id="plw"><div class="dlg" style="width:min(440px,100%);max-height:90vh;overflow-y:auto">
+  <h4>Ubicarme por placa topográfica</h4><p>Escribe el código de la placa. Se busca en tu lista de placas y en los textos del plano.</p>
+  <input id="plQ" placeholder="Ej: P-125-01" autocomplete="off" style="width:100%">
+  <ul class="rlist" id="plRes"></ul>
+  <p style="margin-top:14px">¿No aparece? Escribe las coordenadas de la placa:</p>
+  <div class="row"><input id="plE" type="text" inputmode="decimal" placeholder="Este" style="flex:1;width:auto"><input id="plN" type="text" inputmode="decimal" placeholder="Norte" style="flex:1;width:auto"><input id="plZ" type="text" inputmode="decimal" placeholder="Cota" style="flex:1;width:auto"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="plNo" type="button">Cerrar</button><button class="btn pri" id="plGo" type="button">Ir a coordenadas</button></div>
+</div></div>
+<div class="dlgw" id="rfw"><div class="dlg" style="width:min(440px,100%)">
+  <h4>Elegir refugio</h4><p id="rfInfo"></p><ul class="rlist" id="rfRes"></ul>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="rfNo" type="button">Cerrar</button></div>
+</div></div>
+<div class="dlgw" id="progw" style="z-index:11"><div class="dlg"><h4 id="progT">Preparando…</h4><div style="height:10px;background:#121417;border-radius:6px;overflow:hidden;margin-top:12px"><div id="progB" style="height:100%;width:0;background:var(--acc);transition:width .2s"></div></div><p style="margin-top:10px">No cierres la app.</p></div></div>
+<div class="dlgw" id="chw" style="z-index:11"><div class="dlg" style="width:min(460px,100%);max-height:90vh;display:flex;flex-direction:column"><h4>Plano grande: elige las capas</h4><p id="chInfo"></p>
+<div class="row"><button class="btn sm" id="chAll" type="button">Todas</button><button class="btn sm" id="chNone" type="button">Ninguna</button><b id="chTot" class="num" style="margin-left:auto;font-size:14px"></b></div>
+<div class="layers" style="flex:1;max-height:none;min-height:120px"><table><thead><tr><th class="c">Usar</th><th>Capa</th><th class="c">Líneas</th></tr></thead><tbody id="chRows"></tbody></table></div>
+<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" id="chOk" type="button">Cargar estas capas</button></div></div></div>
+
 
 <script>
 {
@@ -155,63 +213,23 @@ const adiff=(a,b)=>{let d=norm(a-b);return d>180?d-360:d};
 const fmt=(v,d=1)=>v==null||isNaN(v)?'—':v.toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d});
 
 /* ---------- estado ---------- */
-let S={stepLen:0.70,sens:1.1,hMode:'giro',snapOn:true,headUp:false,manualZ:null};
+let S={stepLen:0.70,sens:1.1,hMode:'giro',snapOn:true,headUp:false,manualZ:null,travel:'pie',speed:30};
 try{Object.assign(S,JSON.parse(localStorage.getItem('gm_set')||'{}'))}catch(e){}
 const saveS=()=>{try{localStorage.setItem('gm_set',JSON.stringify(S))}catch(e){}};
 let plan=null;            // {name,segs,lay,layers,texts,ox,oy,bounds}
 let lyr={};               // por plano: {vis:{},snap:{}}
-let refs=[];
+let refs=[],placas=[],refUser=[];
 let pos=null;             // {x,y,z,seg}
 let trail=[],steps=0,dist=0,running=false,mode=null,calib=null,startZ=null;
 let offset=0,rawH=null,blocked=0;
 let view={cx:0,cy:0,s:1,r:0},follow=true;
+let graph=null,route=null,blockedE=new Set(),lastTick=0;
 
 /* ---------- utilidades UI ---------- */
 function toast(t,ms=2600){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),ms)}
 function ask(title,text,def,type){return new Promise(res=>{$('dT').textContent=title;$('dP').textContent=text;const i=$('dI');i.type=type||'text';i.value=def??'';if(type==='number'){i.step='any';i.inputMode='decimal'}$('dlgw').classList.add('on');setTimeout(()=>i.focus(),50);
   const done=v=>{$('dlgw').classList.remove('on');$('dlg').onsubmit=null;$('dNo').onclick=null;res(v)};
   $('dlg').onsubmit=e=>{e.preventDefault();done(i.value)};$('dNo').onclick=()=>done(null)})}
-
-/* ---------- lector DXF ---------- */
-function parseDXF(text){
-  if(text.startsWith('AC10'))throw new Error('Este archivo es DWG. En AutoCAD usa Guardar como → DXF.');
-  const L=text.split(/\r?\n/),n=L.length;
-  const sg=[],ly=[],layers=[],lix={},texts=[];let inserts=0;
-  const li=name=>{name=(name||'0').trim();if(lix[name]==null){lix[name]=layers.length;layers.push(name)}return lix[name]};
-  const seg=(l,a,b,c,d,e,f)=>{if(a===d&&b===e)return;sg.push(a,b,c,d,e,f);ly.push(l)};
-  const poly=(l,P,closed)=>{for(let k=1;k<P.length;k++)seg(l,P[k-1][0],P[k-1][1],P[k-1][2],P[k][0],P[k][1],P[k][2]);if(closed&&P.length>2){const a=P[P.length-1],b=P[0];seg(l,a[0],a[1],a[2],b[0],b[1],b[2])}};
-  let i=0,inEnt=false,cur=null,pl=null;
-  const fin=e=>{
-    if(!e)return;const t=e.t,c=e.c,v=e.v;
-    const g=(code,def)=>{const k=c.indexOf(code);return k<0?def:v[k]};
-    const gn=(code,def=0)=>{const k=c.indexOf(code);return k<0?def:parseFloat(v[k])};
-    const flip=gn(230,1)<0?-1:1;
-    if(t==='LINE'){seg(li(g(8)),gn(10),gn(20),gn(30),gn(11),gn(21),gn(31))}
-    else if(t==='LWPOLYLINE'){const z=gn(38),P=[];for(let k=0;k<c.length;k++){if(c[k]===10)P.push([flip*parseFloat(v[k]),0,z]);else if(c[k]===20&&P.length)P[P.length-1][1]=parseFloat(v[k])}poly(li(g(8)),P,gn(70)&1)}
-    else if(t==='POLYLINE'){const f=gn(70);pl={l:li(g(8)),f,z:gn(30),P:[],skip:!!(f&(16|64))}}
-    else if(t==='VERTEX'){if(pl&&!pl.skip){const vf=gn(70);if(!(vf&16))pl.P.push([gn(10),gn(20),(pl.f&8)?gn(30):pl.z])}}
-    else if(t==='SEQEND'){if(pl&&!pl.skip)poly(pl.l,pl.P,pl.f&1);pl=null}
-    else if(t==='ARC'||t==='CIRCLE'){const cx=flip*gn(10),cy=gn(20),z=gn(30),r=gn(40);let a0=t==='ARC'?gn(50):0,a1=t==='ARC'?gn(51):360;if(flip<0){const A=180-a1,B=180-a0;a0=A;a1=B}if(a1<=a0)a1+=360;const N=Math.max(6,Math.ceil((a1-a0)/10)),P=[];for(let k=0;k<=N;k++){const a=(a0+(a1-a0)*k/N)*D2R;P.push([cx+r*Math.cos(a),cy+r*Math.sin(a),z])}poly(li(g(8)),P,false)}
-    else if(t==='SPLINE'){const P=[],F=[];for(let k=0;k<c.length;k++){const cd=c[k],x=parseFloat(v[k]);if(cd===10)P.push([x,0,0]);else if(cd===20&&P.length)P[P.length-1][1]=x;else if(cd===30&&P.length)P[P.length-1][2]=x;else if(cd===11)F.push([x,0,0]);else if(cd===21&&F.length)F[F.length-1][1]=x;else if(cd===31&&F.length)F[F.length-1][2]=x}poly(li(g(8)),F.length>1?F:P,false)}
-    else if(t==='TEXT'||t==='MTEXT'){let s=(t==='MTEXT'?c.map((cd,k)=>cd===3?v[k]:'').join(''):'')+(g(1,'')||'');s=s.replace(/\\P/g,' ').replace(/\\[A-Za-z][^;\\]*;/g,'').replace(/\\[A-Za-z]/g,'').replace(/[{}]/g,'').trim();if(s)texts.push({x:gn(10),y:gn(20),z:gn(30),h:gn(40,1)||1,r:gn(50),s,l:li(g(8))})}
-    else if(t==='INSERT')inserts++;
-  };
-  while(i<n-1){
-    const code=parseInt(L[i],10),val=(L[i+1]||'').trim();i+=2;
-    if(isNaN(code))continue;
-    if(!inEnt){if(code===2&&val==='ENTITIES')inEnt=true;continue}
-    if(code===0){fin(cur);cur=null;if(val==='ENDSEC')break;cur={t:val,c:[],v:[]};continue}
-    if(cur){cur.c.push(code);cur.v.push(val)}
-  }
-  fin(cur);
-  if(!sg.length)throw new Error('No se encontraron líneas en el DXF. Revisa que el dibujo esté en el espacio modelo y que los bloques estén explotados.');
-  let mx=Infinity,my=Infinity,Mx=-Infinity,My=-Infinity;
-  for(let k=0;k<sg.length;k+=3){const x=sg[k],y=sg[k+1];if(x<mx)mx=x;if(y<my)my=y;if(x>Mx)Mx=x;if(y>My)My=y}
-  const ox=Math.floor(mx),oy=Math.floor(my);
-  const segs=new Float64Array(sg);for(let k=0;k<segs.length;k+=3){segs[k]-=ox;segs[k+1]-=oy}
-  for(const t of texts){t.x-=ox;t.y-=oy}
-  return {segs,lay:Uint16Array.from(ly),layers,texts,ox,oy,bounds:[mx-ox,my-oy,Mx-ox,My-oy],inserts};
-}
 
 /* ---------- plano de ejemplo (nivel 125 con rampa a nivel 100) ---------- */
 function demoDXF(){
@@ -230,7 +248,7 @@ function demoDXF(){
   wall('CAJAS_GALERIA',125,[[X,Y],[X+400,Y]],2.5);for(const d of[60,140,220,300])wall('CAJAS_GALERIA',125,[[X+d,Y],[X+d,Y+120]],2.5);wall('CAJAS_GALERIA',125,[[X+140,Y+120],[X+300,Y+120]],2.5);
   wall('CAJAS_GALERIA',100,[[X+370,Y-180],[X+60,Y-180]],2.5);for(const d of[120,220])wall('CAJAS_GALERIA',100,[[X+d,Y-180],[X+d,Y-280]],2.5);
   const tx=(s,x,y,h)=>E('0','TEXT','8','TEXTOS','10',String(x),'20',String(y),'30','0','40',String(h),'1',s);
-  tx('NV 125',X+10,Y+8,6);tx('RAMPA',X+470,Y-70,5);tx('NV 100',X+300,Y-172,6);tx('XC-1',X+64,Y+100,4);tx('XC-2',X+144,Y+60,4);tx('XC-3',X+224,Y+60,4);tx('XC-4',X+304,Y+100,4);
+  tx('NV 125',X+10,Y+8,6);tx('RAMPA',X+470,Y-70,5);tx('NV 100',X+300,Y-172,6);tx('XC-1',X+64,Y+100,4);tx('XC-2',X+144,Y+60,4);tx('XC-3',X+224,Y+60,4);tx('XC-4',X+304,Y+100,4);tx('REFUGIO R-1',X+224,Y-272,4);tx('REFUGIO R-2',X+146,Y+112,4);tx('P-125-01',X+100,Y+3,2);tx('P-125-02',X+250,Y+3,2);tx('P-100-01',X+180,Y-177,2);tx('P-RA-01',X+478,Y-100,2);
   E('0','ENDSEC','0','EOF');return o.join('\n');
 }
 
@@ -239,9 +257,9 @@ const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('gpsmina',1);r.onup
 async function storePlan(p){try{const db=await idb();db.transaction('p','readwrite').objectStore('p').put(p,'actual')}catch(e){}}
 async function loadStored(){try{const db=await idb();return await new Promise(res=>{const q=db.transaction('p').objectStore('p').get('actual');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}}
 const key=()=>'gm_'+(plan?plan.name:'');
-function saveLocal(){if(!plan)return;try{localStorage.setItem(key()+'_lyr',JSON.stringify(lyr));localStorage.setItem(key()+'_refs',JSON.stringify(refs));localStorage.setItem(key()+'_pos',JSON.stringify({pos,offset,steps,dist,startZ}))}catch(e){}}
+function saveLocal(){if(!plan)return;try{localStorage.setItem(key()+'_lyr',JSON.stringify(lyr));localStorage.setItem(key()+'_refs',JSON.stringify(refs));localStorage.setItem(key()+'_placas',JSON.stringify(placas));localStorage.setItem(key()+'_refu',JSON.stringify(refUser));localStorage.setItem(key()+'_pos',JSON.stringify({pos,offset,steps,dist,startZ}))}catch(e){}}
 function loadLocal(){const j=k=>{try{return JSON.parse(localStorage.getItem(key()+k)||'null')}catch(e){return null}};
-  lyr=j('_lyr')||autoLayers();refs=j('_refs')||[];const st=j('_pos');if(st&&st.pos){pos=st.pos;offset=st.offset||0;steps=st.steps||0;dist=st.dist||0;startZ=st.startZ??null}else{pos=null;steps=0;dist=0;startZ=null}trail=pos?[[pos.x,pos.y]]:[]}
+  lyr=j('_lyr')||autoLayers();refs=j('_refs')||[];placas=j('_placas')||[];refUser=j('_refu')||[];graph=null;route=null;blockedE=new Set();const st=j('_pos');if(st&&st.pos){pos=st.pos;offset=st.offset||0;steps=st.steps||0;dist=st.dist||0;startZ=st.startZ??null}else{pos=null;steps=0;dist=0;startZ=null}trail=pos?[[pos.x,pos.y]]:[]}
 function autoLayers(){const vis={},snap={};for(const n of plan.layers){vis[n]=true;snap[n]=/EJE|AXIS|CENTR|LINEA.?CENTRO/i.test(n)}if(!Object.values(snap).some(Boolean)){let best=null,cnt={};for(const l of plan.lay)cnt[l]=(cnt[l]||0)+1;for(const k in cnt)if(best==null||cnt[k]>cnt[best])best=k;if(best!=null)snap[plan.layers[best]]=true}return{vis,snap}}
 
 /* ---------- índice espacial para ajuste ---------- */
@@ -271,25 +289,29 @@ addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(!a
   if(!above&&d>S.sens){above=true}else if(above&&d<0){above=false;if(t-lastStep>300&&running){lastStep=t;onStep()}}});
 
 function onStep(){
+  if(S.travel==='camioneta')return;
   steps++;if(calib)$('calibInfo').textContent=(steps-calib.start)+' pasos';
   if(!pos){hud();return}
-  const L=S.stepLen,h=heading(),ux=Math.sin(h*D2R),uy=Math.cos(h*D2R);
-  let qx=pos.x+L*ux,qy=pos.y+L*uy,np=null;
+  advance(S.stepLen);if(steps%10===0)saveLocal();
+}
+let blockedM=0;
+function advance(L){if(!pos||L<=0)return;const n=Math.max(1,Math.ceil(L/1.5)),x0=pos.x,y0=pos.y;for(let k=0;k<n;k++)move1(L/n);
+  dist+=Math.hypot(pos.x-x0,pos.y-y0);trail.push([pos.x,pos.y]);if(trail.length>20000)trail.splice(0,5000);
+  if(follow)centerOn();hud();req()}
+function move1(L){
+  const h=heading(),ux=Math.sin(h*D2R),uy=Math.cos(h*D2R);
+  const qx=pos.x+L*ux,qy=pos.y+L*uy;
   if(S.snapOn&&grid&&grid.size){
-    let moved=false;
     for(const c of rankSegs(qx,qy,8,h)){
       const p0=proj(c.i,pos.x,pos.y);if(p0.d>8||!c.L)continue;
       const sgn=(c.dx*ux+c.dy*uy)>=0?1:-1;const room=sgn>0?(1-p0.t)*c.L:p0.t*c.L;if(room<0.05)continue;
       const mv=Math.min(L,room),t1=p0.t+sgn*mv/c.L,s=plan.segs,b=c.i*6;
-      np={x:s[b]+t1*c.dx,y:s[b+1]+t1*c.dy,z:s[b+2]+t1*(s[b+5]-s[b+2]),seg:c.i};moved=true;
-      const sb=norm(Math.atan2(sgn*c.dx,sgn*c.dy)/D2R),df=adiff(sb,h);if(Math.abs(df)<40)offset=norm(offset+df*0.12);
-      break}
-    if(moved)blocked=0;
-    else if(pos.seg!=null&&++blocked<8){hud();return}
+      pos={x:s[b]+t1*c.dx,y:s[b+1]+t1*c.dy,z:s[b+2]+t1*(s[b+5]-s[b+2]),seg:c.i};
+      const sb=norm(Math.atan2(sgn*c.dx,sgn*c.dy)/D2R),df=adiff(sb,h);if(Math.abs(df)<40)offset=norm(offset+df*(S.travel==='camioneta'?0.03:0.12));
+      blockedM=0;return}
+    if(pos.seg!=null){blockedM+=L;if(blockedM<(S.travel==='camioneta'?30:6))return}
   }
-  if(!np)np={x:qx,y:qy,z:null,seg:null};
-  dist+=Math.hypot(np.x-pos.x,np.y-pos.y);pos=np;trail.push([pos.x,pos.y]);if(trail.length>20000)trail.splice(0,5000);
-  if(follow)centerOn();hud();req();if(steps%10===0)saveLocal();
+  pos={x:qx,y:qy,z:null,seg:null};
 }
 
 /* ---------- dibujo ---------- */
@@ -297,24 +319,39 @@ const cv=$('map'),ctx=cv.getContext('2d');let W=0,H=0,dpr=1,paths=null,colors={}
 const PAL=['#6fb7ff','#ff7a7a','#8be07c','#ffa94d','#d49bff','#4fd6c8','#ff8fc8','#c8d16a','#9fb0ff','#e0b98a'];
 function colorOf(n,i){return colors[n]||(colors[n]=PAL[i%PAL.length])}
 function buildPaths(){paths=[];if(!plan)return;const s=plan.segs;for(let l=0;l<plan.layers.length;l++)paths.push(new Path2D());for(let i=0;i<plan.lay.length;i++){const b=i*6,p=paths[plan.lay[i]];p.moveTo(s[b],s[b+1]);p.lineTo(s[b+3],s[b+4])}}
-function resize(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;req()}
+function resize(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cacheDirty=true;req()}
 addEventListener('resize',resize);
-function setT(){const{cx,cy,s,r}=view,c=Math.cos(r),sn=Math.sin(r);ctx.setTransform(dpr*s*c,-dpr*s*sn,-dpr*s*sn,-dpr*s*c,dpr*(W/2-s*(c*cx-sn*cy)),dpr*(H/2+s*(sn*cx+c*cy)))}
-function w2s(x,y){const{cx,cy,s,r}=view,dx=x-cx,dy=y-cy,c=Math.cos(r),sn=Math.sin(r);return[W/2+(dx*c-dy*sn)*s,H/2-(dx*sn+dy*c)*s]}
-function s2w(px,py){const{cx,cy,s,r}=view,X=(px-W/2)/s,Y=(H/2-py)/s,c=Math.cos(r),sn=Math.sin(r);return[cx+X*c+Y*sn,cy-X*sn+Y*c]}
+function setTv(c,v,w,h,k){const{cx,cy,s,r}=v,co=Math.cos(r),sn=Math.sin(r);c.setTransform(k*s*co,-k*s*sn,-k*s*sn,-k*s*co,k*(w/2-s*(co*cx-sn*cy)),k*(h/2+s*(sn*cx+co*cy)))}
+function w2sv(v,w,h,x,y){const{cx,cy,s,r}=v,dx=x-cx,dy=y-cy,c=Math.cos(r),sn=Math.sin(r);return[w/2+(dx*c-dy*sn)*s,h/2-(dx*sn+dy*c)*s]}
+function s2wv(v,w,h,px,py){const{cx,cy,s,r}=v,X=(px-w/2)/s,Y=(h/2-py)/s,c=Math.cos(r),sn=Math.sin(r);return[cx+X*c+Y*sn,cy-X*sn+Y*c]}
+const setT=()=>setTv(ctx,view,W,H,dpr),w2s=(x,y)=>w2sv(view,W,H,x,y),s2w=(px,py)=>s2wv(view,W,H,px,py);
 let pend=false;function req(){if(!pend){pend=true;requestAnimationFrame(draw)}}
+/* el plano se dibuja una vez en una imagen grande; al moverse solo se desplaza esa imagen */
+let cache=null,cacheDirty=true,interacting=false,idleT=null;
+function markInteract(){interacting=true;clearTimeout(idleT);idleT=setTimeout(()=>{interacting=false;req()},200)}
+const invalidate=()=>{cacheDirty=true;req()};
+function renderCache(){const k=Math.min(dpr,2),D=Math.ceil(Math.hypot(W,H)*1.2);
+  if(!cache||cache.D!==D||cache.k!==k){const c=document.createElement('canvas');c.width=D*k;c.height=D*k;cache={cv:c,c:c.getContext('2d'),D,k}}
+  const c=cache.c,v={...view};cache.v=v;cacheDirty=false;
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,D*k,D*k);setTv(c,v,D,D,k);c.lineCap='round';
+  plan.layers.forEach((n,i)=>{if(lyr.vis[n]===false)return;const sn=!!lyr.snap[n];c.strokeStyle=colorOf(n,i);c.globalAlpha=sn?1:.75;c.lineWidth=(sn?2.2:1.2)/v.s;c.stroke(paths[i])});
+  c.globalAlpha=1;c.setTransform(k,0,0,k,0,0);let nT=0;c.textAlign='left';c.textBaseline='bottom';
+  for(const t of plan.texts){if(lyr.vis[plan.layers[t.l]]===false)continue;const px=t.h*v.s;if(px<7)continue;const[sx,sy]=w2sv(v,D,D,t.x,t.y);if(sx<-200||sy<-50||sx>D+50||sy>D+50)continue;if(++nT>600)break;
+    c.save();c.translate(sx,sy);c.rotate(-(t.r*D2R)-v.r);c.font=Math.min(px,40)+'px system-ui';c.fillStyle='#d9dcd6';c.fillText(t.s,0,0);c.restore()}}
+function cacheFits(){if(!cache||cacheDirty||!cache.v)return false;const q=view.s/cache.v.s;if(q<0.8||q>1.25)return false;
+  for(const[px,py]of[[0,0],[W,0],[0,H],[W,H]]){const[x,y]=s2w(px,py),[cx,cy]=w2sv(cache.v,cache.D,cache.D,x,y);if(cx<0||cy<0||cx>cache.D||cy>cache.D)return false}return true}
+function blitCache(){const v=cache.v,D=cache.D,P=[[0,0],[1,0],[0,1]].map(([a,b])=>{const[x,y]=s2wv(v,D,D,a,b);return w2s(x,y)});
+  ctx.setTransform(dpr*(P[1][0]-P[0][0]),dpr*(P[1][1]-P[0][1]),dpr*(P[2][0]-P[0][0]),dpr*(P[2][1]-P[0][1]),dpr*P[0][0],dpr*P[0][1]);ctx.drawImage(cache.cv,0,0,D,D)}
 function draw(){pend=false;if(S.headUp&&rawH!=null)view.r=heading()*D2R;else view.r=0;
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#121417';ctx.fillRect(0,0,W,H);
-  if(!plan){ctx.fillStyle='#9aa3a9';ctx.font='16px system-ui';ctx.textAlign='center';ctx.fillText('Abre el Menú y carga tu plano DXF',W/2,H/2);return}
+  if(!plan){ctx.fillStyle='#9aa3a9';ctx.font='16px system-ui';ctx.textAlign='center';ctx.fillText('Abre el Menú y carga tu plano (DWG o DXF)',W/2,H/2);return}
+  if(!cacheFits()&&(!interacting||!cache||cacheDirty))renderCache();
+  blitCache();
   setT();ctx.lineCap='round';
-  plan.layers.forEach((n,i)=>{if(lyr.vis[n]===false)return;const sn=!!lyr.snap[n];ctx.strokeStyle=colorOf(n,i);ctx.globalAlpha=sn?1:.75;ctx.lineWidth=(sn?2.2:1.2)/view.s;ctx.stroke(paths[i])});
-  ctx.globalAlpha=1;
   if(trail.length>1){ctx.strokeStyle='rgba(255,204,0,.55)';ctx.lineWidth=3/view.s;ctx.setLineDash([6/view.s,5/view.s]);ctx.beginPath();ctx.moveTo(trail[0][0],trail[0][1]);for(const p of trail)ctx.lineTo(p[0],p[1]);ctx.stroke();ctx.setLineDash([])}
+  drawRoute();
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  // textos
-  let nT=0;ctx.textAlign='left';ctx.textBaseline='bottom';
-  for(const t of plan.texts){if(lyr.vis[plan.layers[t.l]]===false)continue;const px=t.h*view.s;if(px<7)continue;const[sx,sy]=w2s(t.x,t.y);if(sx<-200||sy<-50||sx>W+50||sy>H+50)continue;if(++nT>400)break;
-    ctx.save();ctx.translate(sx,sy);ctx.rotate(-(t.r*D2R)-view.r);ctx.font=Math.min(px,40)+'px system-ui';ctx.fillStyle='#d9dcd6';ctx.fillText(t.s,0,0);ctx.restore()}
+  drawRefugios();
   // referencias
   ctx.font='13px system-ui';ctx.textBaseline='middle';
   for(const r of refs){const[sx,sy]=w2s(r.x,r.y);ctx.fillStyle='#4cd07d';ctx.beginPath();ctx.moveTo(sx,sy-7);ctx.lineTo(sx+7,sy);ctx.lineTo(sx,sy+7);ctx.lineTo(sx-7,sy);ctx.fill();ctx.fillStyle='#f2f2ee';ctx.strokeStyle='#121417';ctx.lineWidth=3;ctx.strokeText(r.n,sx+10,sy);ctx.fillText(r.n,sx+10,sy)}
@@ -325,8 +362,8 @@ function draw(){pend=false;if(S.headUp&&rawH!=null)view.r=heading()*D2R;else vie
     ctx.fillStyle='#ffcc00';ctx.strokeStyle='#121417';ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx,sy,8,0,7);ctx.fill();ctx.stroke()}
   // escala y norte
   const target=W*0.25/view.s,pw=Math.pow(10,Math.floor(Math.log10(target))),m=[1,2,5].map(k=>k*pw).filter(v=>v<=target).pop()||pw,len=m*view.s;
-  ctx.strokeStyle='#f2f2ee';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(12,H-100);ctx.lineTo(12+len,H-100);ctx.moveTo(12,H-105);ctx.lineTo(12,H-95);ctx.moveTo(12+len,H-105);ctx.lineTo(12+len,H-95);ctx.stroke();ctx.fillStyle='#f2f2ee';ctx.textBaseline='bottom';ctx.fillText(m+' m',12,H-106);
-  ctx.save();ctx.translate(W-28,H-118);ctx.rotate(-view.r);ctx.fillStyle='#ffcc00';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(7,8);ctx.lineTo(0,3);ctx.lineTo(-7,8);ctx.fill();ctx.fillStyle='#f2f2ee';ctx.textAlign='center';ctx.fillText('N',0,-16);ctx.restore();
+  ctx.textAlign='left';ctx.strokeStyle='#f2f2ee';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(12,H-100);ctx.lineTo(12+len,H-100);ctx.moveTo(12,H-105);ctx.lineTo(12,H-95);ctx.moveTo(12+len,H-105);ctx.lineTo(12+len,H-95);ctx.stroke();ctx.fillStyle='#f2f2ee';ctx.textBaseline='bottom';ctx.fillText(m+' m',12,H-106);
+  ctx.save();ctx.translate(W-26,186);ctx.rotate(-view.r);ctx.fillStyle='#ffcc00';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(7,8);ctx.lineTo(0,3);ctx.lineTo(-7,8);ctx.fill();ctx.fillStyle='#f2f2ee';ctx.textAlign='center';ctx.fillText('N',0,-16);ctx.restore();
 }
 function fit(){if(!plan)return;const[a,b,c,d]=plan.bounds;view.cx=(a+c)/2;view.cy=(b+d)/2;view.s=Math.min(W/Math.max(c-a,1),(H-200)/Math.max(d-b,1))*0.9;req()}
 function centerOn(){if(pos){view.cx=pos.x;view.cy=pos.y;req()}}
@@ -335,32 +372,34 @@ function centerOn(){if(pos){view.cx=pos.x;view.cy=pos.y;req()}}
 const pts=new Map();let tap=null,pinch=null;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)tap={x:e.clientX,y:e.clientY,t:Date.now()};else{tap=null;const[p,q]=[...pts.values()];pinch={d:Math.hypot(p[0]-q[0],p[1]-q[1]),s:view.s}}});
 cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const old=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pts.size===2&&pinch){const[p,q]=[...pts.values()];const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;const[wx,wy]=s2w(mx,my);view.s=Math.max(0.01,Math.min(200,pinch.s*Math.hypot(p[0]-q[0],p[1]-q[1])/pinch.d));const[wx2,wy2]=s2w(mx,my);view.cx+=wx-wx2;view.cy+=wy-wy2;follow=false;req();return}
-  if(pts.size===1){if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8)return;tap=null;const[a,b]=s2w(old[0],old[1]),[c,d]=s2w(e.clientX,e.clientY);view.cx-=c-a;view.cy-=d-b;follow=false;req()}});
+  if(pts.size===2&&pinch){const[p,q]=[...pts.values()];const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;const[wx,wy]=s2w(mx,my);view.s=Math.max(0.01,Math.min(200,pinch.s*Math.hypot(p[0]-q[0],p[1]-q[1])/pinch.d));const[wx2,wy2]=s2w(mx,my);view.cx+=wx-wx2;view.cy+=wy-wy2;follow=false;markInteract();req();return}
+  if(pts.size===1){if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8)return;tap=null;const[a,b]=s2w(old[0],old[1]),[c,d]=s2w(e.clientX,e.clientY);view.cx-=c-a;view.cy-=d-b;follow=false;markInteract();req()}});
 const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(tap&&pts.size===0&&Date.now()-tap.t<500){onTap(e.clientX,e.clientY)}if(pts.size===0)tap=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);tap=null;pinch=null});
-cv.addEventListener('wheel',e=>{e.preventDefault();const[wx,wy]=s2w(e.clientX,e.clientY);view.s*=Math.exp(-e.deltaY*0.0015);const[a,b]=s2w(e.clientX,e.clientY);view.cx+=wx-a;view.cy+=wy-b;follow=false;req()},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();const[wx,wy]=s2w(e.clientX,e.clientY);view.s*=Math.exp(-e.deltaY*0.0015);const[a,b]=s2w(e.clientX,e.clientY);view.cx+=wx-a;view.cy+=wy-b;follow=false;markInteract();req()},{passive:false});
 
 function setMode(m,txt){mode=m;$('banner').classList.toggle('on',!!m);$('bannerTxt').textContent=txt||''}
 $('bannerCancel').onclick=()=>setMode(null);
 function onTap(px,py){if(!plan)return;const[x,y]=s2w(px,py);
+  if(mode==='refugio'){setMode(null);addRefugio(x,y);return}
+  if(mode==='block'){setMode(null);toggleBlock(x,y);return}
   if(mode==='set'){let p={x,y,z:null,seg:null};if(S.snapOn){const c=bestSeg(x,y,Math.max(15,30/view.s),null,null);if(c)p={x:c.x,y:c.y,z:c.z,seg:c.i}}placeAt(p);setMode('align','Ahora toca el plano hacia donde estás mirando');return}
   if(mode==='align'){if(!pos){setMode(null);return}const b=norm(Math.atan2(x-pos.x,y-pos.y)/D2R);offset=norm(b-(rawH??0));setMode(null);toast('Rumbo alineado');saveLocal();hud();req();return}}
-function placeAt(p){pos=p;trail=[[p.x,p.y]];startZ=zAt(p);follow=true;centerOn();hud();saveLocal()}
+function placeAt(p){pos=p;blockedM=0;lastRouteCalc=0;trail=[[p.x,p.y]];startZ=zAt(p);follow=true;centerOn();hud();saveLocal()}
 
 /* ---------- HUD ---------- */
 function hud(){const z=pos?zAt(pos):null;$('hCota').textContent=z==null?'—':fmt(z,1)+' m';
   $('hE').textContent=pos?fmt(pos.x+plan.ox,1):'—';$('hN').textContent=pos?fmt(pos.y+plan.oy,1):'—';
-  $('hS').textContent=steps.toLocaleString('es-CL');$('hD').textContent=fmt(dist,0)+' m';
+  const car=S.travel==='camioneta';$('hSl').textContent=car?'Velocidad':'Pasos';$('hS').textContent=car?S.speed+' km/h':steps.toLocaleString('es-CL');$('hD').textContent=fmt(dist,0)+' m';
   const ch=$('chip');let t,c='';
-  if(!plan)t='Sin plano';else if(!pos)t='Toca Fijar para marcar dónde estás';else if(!running){t='En pausa';c='warn'}else if(pos.seg!=null){t='Sobre galería · rumbo '+Math.round(heading())+'°';c='ok'}else{t='Posición libre · rumbo '+Math.round(heading())+'°';c='warn'}
-  ch.textContent=t;ch.className='chip '+c}
+  if(!plan)t='Sin plano';else if(!pos)t='Toca Fijar para marcar dónde estás';else if(!running){t=car?'Camioneta detenida':'En pausa';c='warn'}else if(pos.seg!=null){t=(car?'En camioneta':'Sobre galería')+' · rumbo '+Math.round(heading())+'°';c='ok'}else{t='Posición libre · rumbo '+Math.round(heading())+'°';c='warn'}
+  ch.textContent=t;ch.className='chip '+c;$('bMode').textContent=car?'Modo: camioneta':'Modo: a pie';setStartLabel()}
 
 /* ---------- botones ---------- */
 let wake=null;
 $('bStart').onclick=async()=>{
   if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){try{await DeviceMotionEvent.requestPermission();await DeviceOrientationEvent.requestPermission()}catch(e){}}
-  running=!running;$('tStart').textContent=running?'Pausa':'Iniciar';$('iStart').setAttribute('d',running?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l13 8-13 8z');$('bStart').classList.toggle('paused',running);
+  running=!running;lastTick=performance.now();setStartLabel();
   if(running){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}const m0=motionCount;setTimeout(()=>{if(running&&motionCount===m0)toast('El navegador no entrega datos de movimiento. Abre la app desde su dirección https:// en Chrome.',6000)},2500);if(!pos&&plan)toast('Toca Fijar y marca dónde estás')}
   else{try{wake&&wake.release()}catch(e){}wake=null;saveLocal()}
   hud()};
@@ -378,20 +417,21 @@ function bindSettings(){
   $('sens').oninput=e=>{S.sens=parseFloat(e.target.value);saveS()};
   $('hMode').onchange=e=>{S.hMode=e.target.value;saveS();rawH=null;hvx=hvy=0;toast('Fuente de rumbo cambiada: vuelve a alinear el rumbo')};
   $('snapOn').onchange=e=>{S.snapOn=e.target.checked;saveS();hud()};
-  $('headUp').onchange=e=>{S.headUp=e.target.checked;saveS();req()};
+  $('headUp').onchange=e=>{S.headUp=e.target.checked;saveS();invalidate()};
   $('manualZ').onchange=e=>{const v=parseFloat(e.target.value);S.manualZ=isNaN(v)?null:v;saveS();hud()};
 }
 function renderMenu(){
   $('planInfo').textContent=plan?`${plan.name} · ${plan.lay.length.toLocaleString('es-CL')} segmentos · ${plan.layers.length} capas`+(plan.inserts?` · ${plan.inserts} bloques sin explotar (no se muestran)`:''):'Ningún plano cargado.';
   const tb=$('layerRows');tb.innerHTML='';
   if(plan)plan.layers.forEach((n,i)=>{const tr=document.createElement('tr');const td=document.createElement('td');const sw=document.createElement('span');sw.className='sw';sw.style.background=colorOf(n,i);td.append(sw,document.createTextNode(n));
-    const mk=(k)=>{const c=document.createElement('td');c.className='c';const inp=document.createElement('input');inp.type='checkbox';inp.checked=k==='vis'?lyr.vis[n]!==false:!!lyr.snap[n];inp.onchange=()=>{lyr[k][n]=inp.checked;if(k==='snap')buildGrid();saveLocal();req()};c.append(inp);return c};
+    const mk=(k)=>{const c=document.createElement('td');c.className='c';const inp=document.createElement('input');inp.type='checkbox';inp.checked=k==='vis'?lyr.vis[n]!==false:!!lyr.snap[n];inp.onchange=()=>{lyr[k][n]=inp.checked;if(k==='snap'){buildGrid();graph=null}saveLocal();invalidate()};c.append(inp);return c};
     tr.append(td,mk('vis'),mk('snap'));tb.append(tr)});
   const ul=$('refList');ul.innerHTML='';
   refs.forEach((r,k)=>{const li=document.createElement('li');const sp=document.createElement('span');sp.textContent=r.n+(r.z!=null?` · cota ${fmt(r.z,1)}`:'');
     const go=document.createElement('button');go.className='btn sm';go.textContent='Estoy aquí';go.onclick=()=>{placeAt({x:r.x,y:r.y,z:r.z,seg:r.seg??null});$('sheet').classList.remove('on');setMode('align','Toca el plano hacia donde estás mirando')};
     const del=document.createElement('button');del.className='btn sm';del.textContent='Borrar';del.onclick=()=>{refs.splice(k,1);saveLocal();renderMenu();req()};
     li.append(sp,go,del);ul.append(li)});
+  renderExtra();
   $('calibInfo').textContent=calib?(steps-calib.start)+' pasos':'Largo actual '+S.stepLen.toFixed(2)+' m';
   $('bCalib').textContent=calib?'Terminar calibración':'Calibrar paso';
 }
@@ -402,18 +442,223 @@ $('bCalib').onclick=async()=>{
   if(d>0){S.stepLen=Math.round(d/n*100)/100;saveS();$('stepLen').value=S.stepLen;toast('Largo de paso: '+S.stepLen.toFixed(2)+' m')}renderMenu()};
 $('bAddRef').onclick=async()=>{if(!pos){toast('Primero fija tu posición');return}const n=await ask('Nuevo punto','Nombre del punto (ej. XC-3 con galería principal)','');if(!n)return;refs.push({n:n.slice(0,60),x:pos.x,y:pos.y,z:zAt(pos),seg:pos.seg});saveLocal();renderMenu();req()};
 $('bClear').onclick=()=>{trail=pos?[[pos.x,pos.y]]:[];steps=0;dist=0;saveLocal();hud();req()};
-$('bSim').onclick=()=>{const r=running;running=true;onStep();running=r};
+$('bSim').onclick=()=>{if(S.travel==='camioneta')advance(S.speed/3.6*2);else onStep()};
 
-async function usePlan(p,fromStore){plan=p;colors={};buildPaths();loadLocal();buildGrid();if(!fromStore)storePlan(p);fit();if(pos&&follow)centerOn();hud();renderMenu();req()}
-$('fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;$('planInfo').textContent='Leyendo '+f.name+' ('+(f.size/1048576).toFixed(1)+' MB)…';
-  const r=new FileReader();r.onload=()=>{setTimeout(()=>{try{const p=parseDXF(r.result);p.name=f.name;usePlan(p);toast('Plano cargado: '+p.layers.length+' capas')}catch(err){$('planInfo').textContent=err.message;toast(err.message,5000)}},30)};r.onerror=()=>toast('No se pudo leer el archivo');r.readAsText(f);e.target.value=''};
-$('bDemo').onclick=()=>{const p=parseDXF(demoDXF());p.name='Ejemplo (NV 125 y NV 100)';usePlan(p);$('sheet').classList.remove('on');toast('Plano de ejemplo cargado. Toca Fijar.')};
+async function usePlan(p,fromStore){plan=p;colors={};buildPaths();cacheDirty=true;loadLocal();buildGrid();if(!fromStore)storePlan(p);fit();if(pos&&follow)centerOn();hud();renderMenu();req()}
+
+/* ---------- modo a pie / camioneta ---------- */
+function setStartLabel(){const car=S.travel==='camioneta';$('tStart').textContent=running?(car?'Detener':'Pausa'):(car?'Avanzar':'Iniciar');
+  $('iStart').setAttribute('d',running?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l13 8-13 8z');$('bStart').classList.toggle('paused',running)}
+function setTravel(v){S.travel=v;saveS();if($('travel'))$('travel').value=v;if(running){running=false;setStartLabel()}hud();toast(v==='camioneta'?'Modo camioneta: toca Avanzar al partir y Detener al parar':'Modo a pie: cuenta pasos')}
+$('bMode').onclick=()=>setTravel(S.travel==='camioneta'?'pie':'camioneta');
+setInterval(()=>{const t=performance.now(),dt=Math.min(1,(t-lastTick)/1000);lastTick=t;
+  if(running&&S.travel==='camioneta'&&pos)advance(S.speed/3.6*dt)},250);
+
+/* ---------- detección de curvas: te ubica en la intersección ---------- */
+const hist=[];let lastTurn=0;
+function cmean(a){let x=0,y=0;for(const o of a){x+=Math.sin(o.h*D2R);y+=Math.cos(o.h*D2R)}return norm(Math.atan2(x,y)/D2R)}
+setInterval(()=>{if(rawH==null)return;const t=performance.now();hist.push({t,h:rawH});while(hist.length&&t-hist[0].t>8000)hist.shift();
+  if(!running||!pos||!S.snapOn||!grid||!grid.size||t-lastTurn<5000)return;
+  const rec=hist.filter(o=>t-o.t<1500),old=hist.filter(o=>t-o.t>3000&&t-o.t<4500);if(rec.length<4||old.length<4)return;
+  const mr=cmean(rec),mo=cmean(old);if(rec.some(o=>Math.abs(adiff(o.h,mr))>15))return;
+  if(Math.abs(adiff(mr,mo))>50){lastTurn=t;turnFix(norm(mr+offset))}},250);
+function segBear(i){const g=plan.segs,b=i*6;return norm(Math.atan2(g[b+3]-g[b],g[b+4]-g[b+1])/D2R)}
+function turnFix(h){const R=S.travel==='camioneta'?45:15;const cur=pos.seg!=null?segBear(pos.seg):null;let best=null;
+  for(const i of nearSegs(pos.x,pos.y,R)){const b=segBear(i);if(Math.abs(Math.cos((b-h)*D2R))<0.9)continue;if(cur!=null&&Math.abs(Math.cos((b-cur)*D2R))>0.8)continue;
+    const p=proj(i,pos.x,pos.y);if(p.d>R)continue;if(!best||p.d<best.d)best={i,...p,b}}
+  if(!best)return false;
+  pos={x:best.x,y:best.y,z:best.z,seg:best.i};const sb=Math.cos((best.b-h)*D2R)>=0?best.b:norm(best.b+180);offset=norm(offset+adiff(sb,h));
+  trail.push([pos.x,pos.y]);if(follow)centerOn();hud();req();toast('Curva detectada: ubicación ajustada a la intersección',1800);return true}
+
+/* ---------- números en formato chileno o inglés ---------- */
+function pnum(v){v=String(v??'').trim().replace(/\s/g,'');if(!v)return NaN;const dots=(v.match(/\./g)||[]).length,com=(v.match(/,/g)||[]).length;
+  if(com&&dots)v=v.lastIndexOf(',')>v.lastIndexOf('.')?v.replace(/\./g,'').replace(',','.'):v.replace(/,/g,'');else if(com===1)v=v.replace(',','.');else if(com>1)v=v.replace(/,/g,'');else if(dots>1)v=v.replace(/\./g,'');return parseFloat(v)}
+const normId=t=>String(t||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[\s\-_.\/]/g,'');
+
+/* ---------- placas: importar CSV ---------- */
+function parseCSV(txt){const lines=txt.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return[];
+  const f=lines[0],d=[';','\t',','].map(c=>[c,f.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=lines.map(l=>l.split(d).map(c=>c.trim().replace(/^"|"$/g,'')));
+  let ci={id:0,e:1,n:2,z:3,t:4},start=0;const h=rows[0];
+  if(h.slice(1,3).some(c=>isNaN(pnum(c)))){start=1;const find=rx=>h.findIndex(c=>rx.test(c));
+    ci={id:find(/placa|^id|c[oó]d|nombre|punto|pto/i),e:find(/este|east|^x$/i),n:find(/norte|north|^y$/i),z:find(/cota|elev|^z$/i),t:find(/tipo|desc|obs/i)};if(ci.id<0)ci.id=0;if(ci.e<0)ci.e=1;if(ci.n<0)ci.n=2}
+  const out=[];for(const r of rows.slice(start)){const e=pnum(r[ci.e]),n=pnum(r[ci.n]);if(isNaN(e)||isNaN(n)||!r[ci.id])continue;const z=ci.z>=0?pnum(r[ci.z]):NaN;
+    out.push({id:r[ci.id].slice(0,40),x:e-plan.ox,y:n-plan.oy,z:isNaN(z)?null:z,tipo:ci.t>=0?(r[ci.t]||'').slice(0,40):''})}return out}
+$('csvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!plan){toast('Primero carga el plano');return}
+  let txt=await f.text();if(txt.includes('�'))txt=new TextDecoder('windows-1252').decode(await f.arrayBuffer());
+  const list=parseCSV(txt);if(!list.length){toast('No encontré placas. Revisa que tenga columnas Placa, Este, Norte, Cota.',6000);return}
+  const far=list.filter(p=>p.x<plan.bounds[0]-2000||p.x>plan.bounds[2]+2000||p.y<plan.bounds[1]-2000||p.y>plan.bounds[3]+2000).length;
+  placas=list;saveLocal();renderMenu();req();toast(list.length+' placas importadas'+(far?` (${far} quedan lejos del plano: revisa Este/Norte)`:''),5000)};
+$('bPlClear').onclick=()=>{placas=[];saveLocal();renderMenu();req()};
+
+/* ---------- placas: buscar y ubicarme ---------- */
+function searchPlaca(q){const k=normId(q);if(!k||!plan)return[];const out=[];
+  for(const p of placas){const n=normId(p.id);if(n===k)out.push({ex:2,name:p.id,src:'Lista de placas',x:p.x,y:p.y,z:p.z});else if(n.includes(k))out.push({ex:1,name:p.id,src:'Lista de placas',x:p.x,y:p.y,z:p.z})}
+  for(const t of plan.texts){const n=normId(t.s);if(n===k)out.push({ex:2,name:t.s,src:'Texto del plano',x:t.x,y:t.y,z:t.z||null});else if(k.length>=3&&n.includes(k))out.push({ex:1,name:t.s,src:'Texto del plano',x:t.x,y:t.y,z:t.z||null})}
+  return out.sort((a,b)=>b.ex-a.ex).slice(0,25)}
+function goPoint(x,y,z,name){let p={x,y,z:z??null,seg:null};if(S.snapOn&&grid&&grid.size){const c=bestSeg(x,y,12,null,null);if(c)p={x:c.x,y:c.y,z:z??c.z,seg:c.i}}
+  placeAt(p);$('plw').classList.remove('on');blockedM=0;toast('Ubicada en '+name,2500);setMode('align','Toca hacia dónde miras (o Cancelar si no sabes)');if(route)updateRoute(true)}
+function renderPl(){const ul=$('plRes');ul.innerHTML='';const q=$('plQ').value;const res=searchPlaca(q);
+  if(q&&!res.length){const li=document.createElement('li');li.textContent='No encontré esa placa. Prueba sin guiones o con menos letras, o escribe las coordenadas.';li.style.cursor='default';ul.append(li)}
+  for(const r of res){const li=document.createElement('li');const sp=document.createElement('span');sp.textContent=r.name;const sm=document.createElement('small');sm.textContent=r.src+(r.z!=null?' · cota '+fmt(r.z,1):'');
+    li.append(sp,sm);li.onclick=()=>goPoint(r.x,r.y,r.z,r.name);ul.append(li)}}
+$('bPlaca').onclick=()=>{if(!plan){toast('Primero carga un plano en el Menú');return}$('plw').classList.add('on');$('plQ').value='';renderPl();setTimeout(()=>$('plQ').focus(),60)};
+$('plQ').oninput=renderPl;
+$('plNo').onclick=()=>$('plw').classList.remove('on');
+$('plGo').onclick=()=>{const e=pnum($('plE').value),n=pnum($('plN').value),z=pnum($('plZ').value);if(isNaN(e)||isNaN(n)){toast('Escribe Este y Norte');return}
+  const x=e-plan.ox,y=n-plan.oy;if(x<plan.bounds[0]-5000||x>plan.bounds[2]+5000||y<plan.bounds[1]-5000||y>plan.bounds[3]+5000){toast('Esas coordenadas quedan lejos del plano. Revisa Este y Norte.',5000);return}
+  goPoint(x,y,isNaN(z)?null:z,'E '+fmt(e,1)+' N '+fmt(n,1))};
+
+/* ---------- refugios ---------- */
+const RX=/REFUGIO|C[ÁA]MARA\s*(DE\s*)?REFUG|^REF[\s\-]?\d+/i;
+function allRefugios(){if(!plan)return[];const out=[];
+  for(const t of plan.texts)if(RX.test(t.s))out.push({name:t.s,x:t.x,y:t.y,z:t.z||null,src:'plano'});
+  for(const p of placas)if(/REFUG/i.test(p.tipo)||/REFUG/i.test(p.id))out.push({name:p.id,x:p.x,y:p.y,z:p.z,src:'placas'});
+  refUser.forEach((r,k)=>out.push({...r,src:'manual',k}));return out}
+async function addRefugio(x,y,zz){const n=await ask('Nuevo refugio','Nombre del refugio (ej. Refugio R-3 NV 125)','Refugio');if(!n)return;
+  let z=zz??null;if(z==null&&grid){const c=bestSeg(x,y,15,null,null);if(c)z=c.z||null}
+  refUser.push({name:n.slice(0,60),x,y,z});saveLocal();renderMenu();invalidate();toast('Refugio guardado')}
+$('bRefTap').onclick=()=>{if(!plan)return;$('sheet').classList.remove('on');setMode('refugio','Toca en el plano dónde está el refugio')};
+$('bRefHere').onclick=()=>{if(!pos){toast('Primero fija tu posición');return}addRefugio(pos.x,pos.y,zAt(pos))};
+function drawRefugios(){if(!plan)return;ctx.font='bold 12px system-ui';ctx.textBaseline='middle';ctx.textAlign='left';
+  for(const r of allRefugios()){const[sx,sy]=w2s(r.x,r.y);if(sx<-50||sy<-50||sx>W+50||sy>H+50)continue;const sel=route&&route.ref.name===r.name&&route.ref.x===r.x;
+    ctx.fillStyle=sel?'#4cd07d':'#1f8f4e';ctx.strokeStyle='#0b1a10';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect?ctx.roundRect(sx-10,sy-10,20,20,4):ctx.rect(sx-10,sy-10,20,20);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('R',sx,sy+1);ctx.textAlign='left';ctx.strokeStyle='#121417';ctx.lineWidth=3;ctx.strokeText(r.name,sx+14,sy);ctx.fillStyle='#bff5d2';ctx.fillText(r.name,sx+14,sy)}}
+
+/* ---------- red de galerías para calcular rutas ---------- */
+function buildGraph(){const g=plan.segs,sn=plan.layers.map(n=>!!lyr.snap[n]);const nx=[],ny=[],nz=[],ng=new Map();
+  const node=(x,y,z)=>{const cx=Math.floor(x/2),cy=Math.floor(y/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=ng.get((cx+i)+','+(cy+j));if(a)for(const k of a)if(Math.abs(nx[k]-x)<0.6&&Math.abs(ny[k]-y)<0.6)return k}
+    const k=nx.length;nx.push(x);ny.push(y);nz.push(z);const key=cx+','+cy;let a=ng.get(key);if(!a)ng.set(key,a=[]);a.push(k);return k};
+  const segs=[],ends=new Map();
+  for(let i=0;i<plan.lay.length;i++){if(!sn[plan.lay[i]])continue;const b=i*6;ends.set(i,[node(g[b],g[b+1],g[b+2]),node(g[b+3],g[b+4],g[b+5])]);segs.push(i)}
+  const splits=new Map();
+  for(let k=0;k<nx.length;k++)for(const i of nearSegs(nx[k],ny[k],1)){const e=ends.get(i);if(!e||e[0]===k||e[1]===k)continue;const p=proj(i,nx[k],ny[k]);if(p.d<0.6&&p.t>0.001&&p.t<0.999){let a=splits.get(i);if(!a)splits.set(i,a=[]);a.push({t:p.t,n:k})}}
+  const eu=[],ev=[],el=[],es=[],e0=[],e1=[],adj=nx.map(()=>[]),segE=new Map();
+  for(const i of segs){const[a,b]=ends.get(i);const pts=[{t:0,n:a},...(splits.get(i)||[]).sort((p,q)=>p.t-q.t),{t:1,n:b}];const list=[];
+    for(let k=1;k<pts.length;k++){const u=pts[k-1].n,v=pts[k].n;if(u===v)continue;const id=eu.length;eu.push(u);ev.push(v);el.push(Math.hypot(nx[u]-nx[v],ny[u]-ny[v],nz[u]-nz[v]));es.push(i);e0.push(pts[k-1].t);e1.push(pts[k].t);adj[u].push(id);adj[v].push(id);list.push(id)}
+    segE.set(i,list)}
+  graph={nx,ny,nz,eu,ev,el,es,e0,e1,adj,segE}}
+function edgeAt(i,x,y){const p=proj(i,x,y),L=graph.segE.get(i)||[];for(const e of L)if(p.t>=graph.e0[e]-1e-9&&p.t<=graph.e1[e]+1e-9){const f=(graph.e1[e]-graph.e0[e])?(p.t-graph.e0[e])/(graph.e1[e]-graph.e0[e]):0;return{e,f,p}}return null}
+function anchor(x,y,R){const c=bestSeg(x,y,R,null,null);if(!c)return null;return edgeAt(c.i,x,y)}
+function dijkstra(st){const G=graph,N=G.nx.length,D=new Float64Array(N).fill(Infinity),P=new Int32Array(N).fill(-1),H=[];
+  const push=(d,n)=>{H.push([d,n]);let i=H.length-1;while(i>0){const q=(i-1)>>1;if(H[q][0]<=H[i][0])break;[H[q],H[i]]=[H[i],H[q]];i=q}};
+  const pop=()=>{const top=H[0],last=H.pop();if(H.length){H[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<H.length&&H[l][0]<H[m][0])m=l;if(r<H.length&&H[r][0]<H[m][0])m=r;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m}}return top};
+  const e=st.e,L=G.el[e];D[G.eu[e]]=L*st.f;D[G.ev[e]]=L*(1-st.f);push(D[G.eu[e]],G.eu[e]);push(D[G.ev[e]],G.ev[e]);
+  while(H.length){const[d,n]=pop();if(d>D[n])continue;for(const id of G.adj[n]){if(blockedE.has(id))continue;const m=G.eu[id]===n?G.ev[id]:G.eu[id],nd=d+G.el[id];if(nd<D[m]){D[m]=nd;P[m]=id;push(nd,m)}}}
+  return{D,P}}
+function computeRoute(only){if(!pos)return{err:'Primero fija tu posición (Fijar o Placa).'};
+  if(!grid||!grid.size)return{err:'Marca en el Menú la capa de ejes de galería como “Ajuste”: la ruta se calcula sobre esas líneas.'};
+  if(!graph)buildGraph();const G=graph;
+  const st=anchor(pos.x,pos.y,30);if(!st)return{err:'Estás a más de 30 m de una galería del plano. Corrige tu posición con Placa o Fijar.'};
+  const refs=only?[only]:allRefugios();if(!refs.length)return{err:'No hay refugios en el plano. Márcalos en el Menú → Refugios o importa placas con tipo REFUGIO.'};
+  const{D,P}=dijkstra(st);let best=null;
+  for(const r of refs){const a=anchor(r.x,r.y,40);if(!a||(blockedE.has(a.e)&&a.e!==st.e))continue;const L=G.el[a.e],off=Math.hypot(r.x-a.p.x,r.y-a.p.y);
+    let d,via;const du=D[G.eu[a.e]]+L*a.f,dv=D[G.ev[a.e]]+L*(1-a.f);if(du<=dv){d=du;via=G.eu[a.e]}else{d=dv;via=G.ev[a.e]}
+    if(a.e===st.e&&!blockedE.has(a.e)){const dd=L*Math.abs(a.f-st.f);if(dd<=d){d=dd;via=-1}}
+    if(isFinite(d)&&(!best||d+off<best.d))best={d:d+off,r,a,via}}
+  if(!best)return{err:'No encontré un camino por las galerías del plano hacia ningún refugio. Revisa los tramos bloqueados o la capa de ajuste.'};
+  const chain=[];let n=best.via;while(n>=0){chain.push(n);const id=P[n];if(id<0)break;n=G.eu[id]===n?G.ev[id]:G.eu[id]}chain.reverse();
+  const z0=pos.z!=null&&pos.z!==0?pos.z:(st.p.z||zAt(pos));
+  const pts=[[pos.x,pos.y,z0],[st.p.x,st.p.y,st.p.z]];for(const k of chain)pts.push([G.nx[k],G.ny[k],G.nz[k]]);pts.push([best.a.p.x,best.a.p.y,best.a.p.z],[best.r.x,best.r.y,best.r.z??best.a.p.z]);
+  return{ref:best.r,d:best.d,pts,steps:directions(pts,best.r)}}
+
+/* ---------- indicaciones paso a paso ---------- */
+const CARD=['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'];
+const r5=m=>m<10?Math.max(1,Math.round(m)):Math.round(m/5)*5;
+function landmark(x,y){let best=null,bd=18;for(const t of plan.texts){if(RX.test(t.s))continue;const d=Math.hypot(t.x-x,t.y-y);if(d<bd){bd=d;best=t.s}}return best}
+function directions(pts,ref){const legs=[];let cur=null;
+  for(let k=1;k<pts.length;k++){const[a,b]=[pts[k-1],pts[k]];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<0.8)continue;const br=norm(Math.atan2(b[0]-a[0],b[1]-a[1])/D2R);
+    if(cur&&Math.abs(adiff(br,cur.br))<35){cur.len+=L;cur.z1=b[2];cur.br=cur.len>0?cur.br:br}else{cur={br,len:L,x:a[0],y:a[1],z0:a[2],z1:b[2]};legs.push(cur)}}
+  for(let k=legs.length-1;k>0;k--)if(legs[k].len<5){legs[k-1].len+=legs[k].len;legs[k-1].z1=legs[k].z1;legs.splice(k,1)}
+  const zt=(l)=>{const dz=(l.z1??0)-(l.z0??0);return l.z1!=null&&l.z0!=null&&Math.abs(dz)>=3?(dz<0?', bajando hasta cota '+fmt(l.z1,0):', subiendo hasta cota '+fmt(l.z1,0)):''};
+  const out=[];legs.forEach((l,k)=>{if(k===0){out.push('Avanza '+r5(l.len)+' m hacia el '+CARD[Math.round(l.br/45)%8]+zt(l));return}
+    const t=adiff(l.br,legs[k-1].br),lm=landmark(l.x,l.y);let tt=Math.abs(t)>=150?'Da la vuelta':Math.abs(t)<60?(t>0?'Gira levemente a la derecha':'Gira levemente a la izquierda'):(t>0?'Gira a la derecha':'Gira a la izquierda');
+    out.push(tt+(lm?' en '+lm:'')+' y avanza '+r5(l.len)+' m'+zt(l))});
+  out.push('Llegas a '+ref.name+(ref.z!=null?' (cota '+fmt(ref.z,0)+')':''));return out}
+
+/* ---------- panel de evacuación ---------- */
+let routeTarget=null,lastRouteCalc=0;
+function showRoute(){const r=route,P=$('route');if(!r){P.classList.remove('on');return}P.classList.add('on');
+  $('rT').textContent='Ir a '+r.ref.name;const min=S.travel==='camioneta'?r.d/(Math.max(5,S.speed)/3.6)/60:r.d/1.1/60;
+  $('rD').textContent=r5(r.d)+' m · '+(min<1?'menos de 1':Math.round(min))+' min';
+  $('rNow').textContent=r.steps[0]||'';$('rNext').textContent=r.steps[1]?'Luego: '+r.steps[1]:'';
+  const ol=$('rSteps');ol.innerHTML='';for(const t of r.steps){const li=document.createElement('li');li.textContent=t;ol.append(li)}}
+function updateRoute(force){if(!route&&!force)return;const t=performance.now();if(!force&&t-lastRouteCalc<3000)return;lastRouteCalc=t;
+  const r=computeRoute(routeTarget);if(r.err){if(force)toast(r.err,6000);if(!route)return;$('rNow').textContent=r.err;$('rNext').textContent='';return}
+  const changed=route&&route.ref.name!==r.ref.name;route=r;showRoute();req();if(changed)say('Nuevo refugio más cercano: '+r.ref.name)}
+setInterval(()=>{if(route)updateRoute(false)},1000);
+function say(t){try{if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-CL';u.rate=1;speechSynthesis.speak(u)}catch(e){}}
+$('bEvac').onclick=()=>{if(!plan){toast('Primero carga un plano en el Menú');return}
+  if(route){openRefList();return}routeTarget=null;lastRouteCalc=0;updateRoute(true);if(route){follow=true;centerOn();say('Ruta a '+route.ref.name+'. '+route.steps[0])}};
+$('rSpeak').onclick=()=>{if(route)say(route.steps.slice(0,3).join('. '))};
+$('rAll').onclick=()=>{const ol=$('rSteps');ol.hidden=!ol.hidden;$('rAll').textContent=ol.hidden?'Pasos':'Ocultar'};
+$('rClose').onclick=()=>{route=null;routeTarget=null;showRoute();try{speechSynthesis.cancel()}catch(e){}req()};
+$('rBlock').onclick=()=>{$('route').classList.remove('on');setMode('block','Toca la galería que está bloqueada (otra vez para desbloquear)')};
+$('bannerCancel').addEventListener('click',()=>{if(route)showRoute()});
+function toggleBlock(x,y){if(!graph)buildGraph();const a=anchor(x,y,Math.max(8,25/view.s));if(!a){toast('Toca justo sobre una galería');if(route)showRoute();return}
+  const seg=graph.es[a.e];for(const e of graph.segE.get(seg)||[]){blockedE.has(a.e)?blockedE.delete(e):blockedE.add(e)}
+  toast(blockedE.has(a.e)?'Tramo marcado como bloqueado':'Tramo desbloqueado');lastRouteCalc=0;updateRoute(true);if(route)showRoute();req()}
+function openRefList(){const L=allRefugios(),ul=$('rfRes');ul.innerHTML='';$('rfInfo').textContent=L.length?'La app elige el más cercano por galería. Puedes forzar otro:':'No hay refugios.';
+  const li0=document.createElement('li');li0.textContent='El más cercano (automático)';li0.onclick=()=>{routeTarget=null;$('rfw').classList.remove('on');updateRoute(true)};ul.append(li0);
+  for(const r of L){const li=document.createElement('li'),sp=document.createElement('span'),sm=document.createElement('small');sp.textContent=r.name;sm.textContent=r.z!=null?'cota '+fmt(r.z,0):'';li.append(sp,sm);li.onclick=()=>{routeTarget=r;$('rfw').classList.remove('on');updateRoute(true)};ul.append(li)}
+  $('rfw').classList.add('on')}
+$('rfNo').onclick=()=>$('rfw').classList.remove('on');
+function drawRoute(){if(graph&&blockedE.size){ctx.strokeStyle='#ff4d4d';ctx.lineWidth=5/view.s;ctx.setLineDash([4/view.s,4/view.s]);ctx.beginPath();for(const e of blockedE){const u=graph.eu[e],v=graph.ev[e];ctx.moveTo(graph.nx[u],graph.ny[u]);ctx.lineTo(graph.nx[v],graph.ny[v])}ctx.stroke();ctx.setLineDash([])}
+  if(!route)return;const p=route.pts;ctx.lineJoin='round';
+  for(const[c,w]of[['#0b1a10',9],['#4cd07d',5]]){ctx.strokeStyle=c;ctx.lineWidth=w/view.s;ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(const q of p)ctx.lineTo(q[0],q[1]);ctx.stroke()}}
+
+/* ---------- ajustes nuevos ---------- */
+$('travel').value=S.travel;$('speed').value=S.speed;
+$('travel').onchange=e=>setTravel(e.target.value);
+$('speed').onchange=e=>{const v=parseFloat(e.target.value);if(v>=3&&v<=60){S.speed=v;saveS();hud()}};
+function renderExtra(){if(!$('plInfo'))return;$('plInfo').textContent=placas.length?placas.length+' placas en la lista.':'Sin lista de placas (igual se buscan los códigos escritos en el plano).';
+  const ul=$('refuList');ul.innerHTML='';for(const r of allRefugios()){const li=document.createElement('li'),sp=document.createElement('span');sp.textContent=r.name+(r.z!=null?' · cota '+fmt(r.z,0):'')+(r.src==='plano'?' · del plano':r.src==='placas'?' · de la lista':'');li.append(sp);
+    const go=document.createElement('button');go.className='btn sm';go.textContent='Ver';go.onclick=()=>{view.cx=r.x;view.cy=r.y;follow=false;$('sheet').classList.remove('on');req()};li.append(go);
+    if(r.src==='manual'){const del=document.createElement('button');del.className='btn sm';del.textContent='Borrar';del.onclick=()=>{refUser.splice(r.k,1);saveLocal();renderMenu();req()};li.append(del)}ul.append(li)}
+  if(!ul.children.length){const li=document.createElement('li');li.textContent='Sin refugios todavía.';ul.append(li)}}
+
+/* ---------- carga del plano en segundo plano ---------- */
+const BIG=150000;
+function showProg(t,p){const w=$('progw');w.classList.add('on');$('progT').textContent=t;$('progB').style.width=Math.round((p||0)*100)+'%'}
+const hideProg=()=>$('progw').classList.remove('on');
+function readInWorker(msg,transfer){return new Promise((res,rej)=>{let w;try{w=new Worker('worker.js',{type:'module'})}catch(e){rej(new Error('Este navegador no puede leer el plano en segundo plano. Actualiza Chrome.'));return}
+  w.onmessage=e=>{const d=e.data;if(d.type==='prog')showProg(d.stage+'…',d.p);else{w.terminate();d.type==='done'?res(d.plan):rej(new Error(d.msg))}};
+  w.onerror=e=>{w.terminate();rej(new Error('Falló la lectura del plano: '+(e.message||'sin memoria suficiente')))};
+  w.postMessage(msg,transfer||[])})}
+function keepLayers(p,keep){const map=new Int32Array(p.layers.length).fill(-1),layers=[];p.layers.forEach((n,i)=>{if(keep.has(n)){map[i]=layers.length;layers.push(n)}});
+  let n=0;for(let i=0;i<p.lay.length;i++)if(map[p.lay[i]]>=0)n++;
+  const segs=new Float64Array(n*6),lay=new Uint16Array(n);let k=0,mx=Infinity,my=Infinity,Mx=-Infinity,My=-Infinity;
+  for(let i=0;i<p.lay.length;i++){const m=map[p.lay[i]];if(m<0)continue;for(let j=0;j<6;j++)segs[k*6+j]=p.segs[i*6+j];lay[k]=m;
+    const x1=segs[k*6],y1=segs[k*6+1],x2=segs[k*6+3],y2=segs[k*6+4];mx=Math.min(mx,x1,x2);my=Math.min(my,y1,y2);Mx=Math.max(Mx,x1,x2);My=Math.max(My,y1,y2);k++}
+  const texts=p.texts.filter(t=>map[t.l]>=0).map(t=>({...t,l:map[t.l]}));
+  return {...p,segs,lay,layers,texts,bounds:n?[mx,my,Mx,My]:p.bounds}}
+function chooseLayers(p){return new Promise(res=>{const cnt=new Array(p.layers.length).fill(0);for(const l of p.lay)cnt[l]++;for(const t of p.texts)cnt[t.l]++;
+  const order=p.layers.map((n,i)=>i).sort((a,b)=>cnt[b]-cnt[a]);const rx=/EJE|AXIS|CENTR|CAJA|GALER|TEXT|NIVEL|NV/i;let any=p.layers.some(n=>rx.test(n));
+  const tb=$('chRows');tb.innerHTML='';const boxes=[];
+  const upd=()=>{let tot=0;boxes.forEach(([i,b])=>{if(b.checked)tot+=cnt[i]});$('chTot').textContent=tot.toLocaleString('es-CL')+' líneas elegidas';$('chTot').style.color=tot>BIG?'var(--warn)':'var(--ok)'};
+  for(const i of order){if(!cnt[i])continue;const tr=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td'),c=document.createElement('td');
+    a.textContent=p.layers[i];b.className='c num';b.textContent=cnt[i].toLocaleString('es-CL');const x=document.createElement('input');x.type='checkbox';x.checked=any?rx.test(p.layers[i]):true;x.onchange=upd;c.className='c';c.append(x);boxes.push([i,x]);tr.append(c,a,b);tb.append(tr)}
+  $('chInfo').textContent='Tu plano tiene '+p.lay.length.toLocaleString('es-CL')+' líneas en '+p.layers.length+' capas. Para que la app ande fluida en el celular, deja solo las capas que necesitas (ejes, cajas de galería y textos de nivel). Ideal: menos de '+BIG.toLocaleString('es-CL')+' líneas.';
+  upd();$('chw').classList.add('on');
+  $('chAll').onclick=()=>{boxes.forEach(([,b])=>b.checked=true);upd()};$('chNone').onclick=()=>{boxes.forEach(([,b])=>b.checked=false);upd()};
+  $('chOk').onclick=()=>{const keep=new Set(boxes.filter(([,b])=>b.checked).map(([i])=>p.layers[i]));if(!keep.size){toast('Elige al menos una capa');return}$('chw').classList.remove('on');res(keep)}})}
+async function loadPlan(msg,transfer,name){
+  try{showProg('Preparando…',0);let p=await readInWorker(msg,transfer);p.name=name;
+    if(p.lay.length>BIG){hideProg();const keep=await chooseLayers(p);showProg('Ordenando capas…',0.95);await new Promise(r=>setTimeout(r,30));p=keepLayers(p,keep)}
+    showProg('Dibujando…',1);await new Promise(r=>setTimeout(r,30));await usePlan(p);hideProg();$('sheet').classList.remove('on');toast('Plano cargado: '+p.layers.length+' capas, '+p.lay.length.toLocaleString('es-CL')+' líneas')
+  }catch(err){hideProg();$('planInfo').textContent=err.message;toast(err.message,6000)}}
+$('fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const buf=await f.arrayBuffer();const head=new TextDecoder().decode(new Uint8Array(buf,0,Math.min(6,buf.byteLength)));
+  const kind=(/^AC10/.test(head)||/\.dwg$/i.test(f.name))?'dwg':/\.dxf$/i.test(f.name)?'dxf':null;
+  if(!kind){toast('Elige un plano .dwg o .dxf');return}
+  loadPlan({kind,buf},[buf],f.name)};
+$('bDemo').onclick=()=>loadPlan({kind:'text',text:demoDXF()},[],'Ejemplo (NV 125 y NV 100)');
 
 bindSettings();resize();
-loadStored().then(p=>{if(p)usePlan(p,true);else{hud();req()}});
+loadStored().then(p=>{if(p&&p.lay&&p.lay.length>BIG){storePlan(null);hud();req();toast('El plano guardado era muy pesado. Vuelve a cargarlo y elige solo las capas que necesitas.',7000)}else if(p)usePlan(p,true);else{hud();req()}});
 setInterval(()=>{if(running)hud()},1000);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__gm={parseDXF,demoDXF,get pos(){return pos},get plan(){return plan},onStep,placeAt,setOffset:v=>offset=v,bestSeg,zAt,running:v=>running=v};
+window.__gm={demoDXF,loadPlan,computeRoute,turnFix,setTravel,searchPlaca,parseCSV,advance,get route(){return route},setRaw:v=>{rawH=v},getHeading:()=>heading(),get pos(){return pos},get plan(){return plan},onStep,placeAt,setOffset:v=>offset=v,bestSeg,zAt,running:v=>running=v};
 }
 </script>
 </body>
